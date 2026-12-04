@@ -1,0 +1,9 @@
+node_modules/
+.npm-cache/
+.qa/
+dist/
+.sites-runtime/
+*.local
+*.tsbuildinfo
+test-results/
+playwright-report/
