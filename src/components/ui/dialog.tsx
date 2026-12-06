@@ -9,6 +9,7 @@ export function Modal({
   description,
   children,
   sheet = false,
+  side = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -16,13 +17,15 @@ export function Modal({
   description?: string;
   children: ReactNode;
   sheet?: boolean;
+  /** Right-hand drawer on desktop (bottom sheet on mobile when combined with `sheet`). */
+  side?: boolean;
 }) {
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="dialog-overlay" />
         <DialogPrimitive.Content
-          className={cn("dialog-content", sheet && "bottom-sheet")}
+          className={cn("dialog-content", sheet && "bottom-sheet", side && "side-sheet")}
         >
           <DialogPrimitive.Title className="text-xl font-semibold tracking-tight pr-10">
             {title}

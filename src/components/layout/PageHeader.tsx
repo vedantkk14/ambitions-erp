@@ -1,6 +1,6 @@
 import { ChevronRight, ArrowUpRight } from "lucide-react";
 import { useClock } from "../../hooks/use-clock";
-import { useDashboardSummary } from "../../hooks/use-dashboard";
+import { useFloorStatus } from "../../features/production/hooks";
 export function PageHeader({
   active,
   onSchedule,
@@ -11,7 +11,8 @@ export function PageHeader({
   group?: string;
 }) {
   const clock = useClock();
-  const { data } = useDashboardSummary();
+  // Same work-order data as the Production dashboard, so the counts always match.
+  const { data } = useFloorStatus();
   return (
     <div className="page-heading">
       <div>

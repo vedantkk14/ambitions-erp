@@ -7,6 +7,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { LineChart, Line, ResponsiveContainer } from "recharts";
+import type { LucideIcon } from "lucide-react";
 import type { Kpi } from "../../types";
 import { cn } from "../../lib/utils";
 const icons = {
@@ -15,20 +16,30 @@ const icons = {
   orders: Tag,
   delivery: Check,
 };
-export function KpiCard({ kpi, onClick }: { kpi: Kpi; onClick: () => void }) {
-  const Icon = icons[kpi.id as keyof typeof icons] ?? Tag;
+export function KpiCard({ kpi, onClick, icon, active, period }: {
+  kpi: Kpi;
+  onClick: () => void;
+  icon?: LucideIcon;
+  /** Pressed state (KPI acting as a filter) — purple ring. */
+  active?: boolean;
+  /** Small right-aligned note in the title row (defaults to "14 days" on the panels KPI). */
+  period?: string;
+}) {
+  const note = period ?? (kpi.id === "panels" ? "14 days" : undefined);
+  const Icon = icon ?? icons[kpi.id as keyof typeof icons] ?? Tag;
   return (
     <button
-      className={cn("dashboard-card kpi-card", `kpi-${kpi.variant}`)}
+      className={cn("dashboard-card kpi-card", `kpi-${kpi.variant}`, active && "is-active")}
       onClick={onClick}
-      aria-label={`View ${kpi.label}: ${kpi.value}`}
+      aria-pressed={active}
+      aria-label={`View ${kpi.label}: ${kpi.value}${note ? `, ${note}` : ""}. ${kpi.caption}`}
     >
       <div className="kpi-title">
         <span className="kpi-icon">
           <Icon size={14} strokeWidth={1.6} />
         </span>
         <h2>{kpi.label}</h2>
-        {kpi.id === "panels" && <span className="kpi-period">14 days</span>}
+        {note && <span className="kpi-period">{note}</span>}
       </div>
       <div className="kpi-middle">
         <p className="kpi-value">{kpi.value}</p>

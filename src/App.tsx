@@ -18,6 +18,9 @@ import { initialMaterialTypes, type MasterType } from "./types/material-type";
 import { MasterTypesPage } from "./pages/MasterTypesPage";
 import { initialStorageConditions } from "./types/storage-condition";
 import { initialUnits } from "./types/unit-of-measurement";
+import { ProcurementRouter } from "./features/procurement/ProcurementRouter";
+import { InventoryRouter } from "./features/inventory/InventoryRouter";
+import { ProductionDashboard } from "./features/production/ProductionDashboard";
 const legacyModules: Module[] = [
     "Dashboard",
     "Sales",
@@ -29,7 +32,11 @@ const legacyModules: Module[] = [
   ];
 function getRoute(): string {
   try {
-    const route = decodeURIComponent(window.location.hash.slice(1));
+    // The query part carries list filters (procurement); routing uses the path only.
+    const route = decodeURIComponent(window.location.hash.slice(1).split("?")[0]).replace(/^\//, "");
+    if (route === "procurement") return "procurement/dashboard";
+    if (route === "inventory") return "inventory/overview";
+    if (route === "production") return "production/dashboard";
     return findNavigationPage(route) || legacyModules.includes(route as Module) ? route : "Dashboard";
   } catch {
     return "Dashboard";
@@ -131,8 +138,12 @@ export default function App() {
           <MasterTypesPage key="unit" kind="unit" records={units} onChange={setUnits} onDirtyChange={(value) => { itemTypeDirty.current = value; }} />
         ) : legacyModules.includes(active as Module) ? (
           <ModulePage key={active} module={active as Exclude<Module, "Dashboard">} onAction={setAction} />
-        ) : active === "inventory/overview" || active === "production/dashboard" ? (
-          <ModulePage key={active} module={active === "inventory/overview" ? "Stock" : "Manufacturing"} onAction={setAction} />
+        ) : active.startsWith("inventory/") ? (
+          <InventoryRouter />
+        ) : active === "production/dashboard" ? (
+          <ProductionDashboard />
+        ) : active.startsWith("procurement/") ? (
+          <ProcurementRouter />
         ) : <PlaceholderPage title={findNavigationPage(active)?.label ?? active} />}
         <footer className="page-footer">
           <span>
