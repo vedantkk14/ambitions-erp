@@ -1,0 +1,51 @@
+import { useEffect, type ReactNode } from "react";
+import { PlaceholderPage } from "../../pages/PlaceholderPage";
+import { DevRoleSwitcher } from "./components/DevRoleSwitcher";
+import { LeaveGuardDialog } from "./components/Dialogs";
+import { installLinkGuard, useHashRoute } from "./hooks/use-route";
+import { ProcurementDashboard } from "./pages/ProcurementDashboard";
+import { SupplierList } from "./pages/suppliers/SupplierList";
+import { SupplierDetail } from "./pages/suppliers/SupplierDetail";
+import { SupplierFormPage } from "./pages/suppliers/SupplierForm";
+import { MappingList } from "./pages/mapping/MappingList";
+import { MappingDetail } from "./pages/mapping/MappingDetail";
+import { MappingFormPage } from "./pages/mapping/MappingForm";
+import { MappingBulkPage } from "./pages/mapping/MappingBulk";
+import { MappingImportPage } from "./pages/mapping/MappingImport";
+import { t } from "./i18n";
+import "./procurement.css";
+
+/**
+ * `#procurement/<slug>`            list
+ * `#procurement/<slug>/new`        create
+ * `#procurement/<slug>/<id>`       detail
+ * `#procurement/<slug>/<id>/edit`  edit
+ */
+export function ProcurementRouter() {
+  const { segments } = useHashRoute();
+  const [, slug = "dashboard", a, b] = segments;
+  useEffect(installLinkGuard, []);
+
+  let page: ReactNode;
+  if (slug === "dashboard") page = <ProcurementDashboard />;
+  else if (slug === "suppliers") {
+    page = !a ? <SupplierList /> : a === "new" ? <SupplierFormPage key="new" /> : b === "edit" ? <SupplierFormPage key={a} id={a} /> : <SupplierDetail id={a} />;
+  } else if (slug === "item-supplier-mapping") {
+    page = !a ? <MappingList />
+      : a === "new" ? <MappingFormPage key="new" />
+      : a === "bulk" ? <MappingBulkPage />
+      : a === "import" ? <MappingImportPage />
+      : b === "edit" ? <MappingFormPage key={a} id={a} />
+      : <MappingDetail id={a} />;
+  } else {
+    page = <PlaceholderPage title={t("errors.notFound")} />;
+  }
+
+  return (
+    <>
+      <DevRoleSwitcher />
+      {page}
+      <LeaveGuardDialog />
+    </>
+  );
+}

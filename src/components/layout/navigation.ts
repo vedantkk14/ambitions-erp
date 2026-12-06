@@ -1,10 +1,12 @@
 import {
   LayoutDashboard, Handshake, ShoppingCart, Warehouse, Factory, Database,
-  Inbox, MessageSquare, FileText, ClipboardList, Truck, Link2, Boxes, Upload,
+  Inbox, MessageSquare, FileText, ClipboardList, Boxes, Upload,
   LayoutGrid, Tags, Layers, Thermometer, Ruler, ListChecks, BriefcaseBusiness,
   ListTodo, Wrench,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { PROCUREMENT_PAGES } from "../../features/procurement/routes";
+import { t } from "../../features/procurement/i18n";
 
 interface NavigationItem { label: string; path: string; icon: LucideIcon }
 interface NavigationSection { label?: string; items: NavigationItem[] }
@@ -18,10 +20,9 @@ export const navigationGroups: NavigationGroup[] = [
     { label: "Quotations", path: "crm/quotations", icon: FileText },
     { label: "Customer Orders", path: "crm/orders", icon: ClipboardList },
   ] }] },
-  { label: "Procurement", icon: ShoppingCart, sections: [{ items: [
-    { label: "Suppliers", path: "procurement/suppliers", icon: Truck },
-    { label: "Item-Supplier Mapping", path: "procurement/item-supplier-mapping", icon: Link2 },
-  ] }] },
+  { label: "Procurement", icon: ShoppingCart, sections: [{
+    items: PROCUREMENT_PAGES.map((p) => ({ label: t(p.label), path: `procurement/${p.slug}`, icon: p.icon })),
+  }] },
   { label: "Inventory", icon: Warehouse, sections: [{ items: [
     { label: "Inventory Overview", path: "inventory/overview", icon: Boxes },
     { label: "Import Inventory", path: "inventory/import", icon: Upload },
@@ -45,7 +46,8 @@ export const navigationGroups: NavigationGroup[] = [
   ] },
 ];
 
-export function findNavigationPage(path: string) {
+export function findNavigationPage(rawPath: string) {
+  const path = rawPath.split("?")[0];
   const aliases: Record<string, string> = {
     Sales: "CRM & Sales", Manufacturing: "Production", Stock: "Inventory",
   };
@@ -54,6 +56,13 @@ export function findNavigationPage(path: string) {
     if (group.path === path) return { label: group.label, group: group.label };
     for (const section of group.sections) {
       const item = section.items.find((page) => page.path === path);
+      if (item) return { ...item, group: group.label, section: section.label };
+    }
+  }
+  // Sub-routes (`procurement/suppliers/SUP-1/edit`) resolve to their nearest nav page.
+  for (const group of navigationGroups) {
+    for (const section of group.sections) {
+      const item = section.items.find((page) => path.startsWith(`${page.path}/`));
       if (item) return { ...item, group: group.label, section: section.label };
     }
   }

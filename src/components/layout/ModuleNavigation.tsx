@@ -32,10 +32,11 @@ export function ModuleNavigation({ active, onChange }: {
                       {section.label && <DropdownMenu.Label className="module-section-label">{section.label}</DropdownMenu.Label>}
                       {section.items.map((item) => {
                         const ItemIcon = item.icon;
+                        const current = active === item.path || active.startsWith(`${item.path}/`);
                         return <DropdownMenu.Item key={item.path} asChild>
-                          <a href={`#${item.path}`} className="module-menu-item" aria-current={active === item.path ? "page" : undefined}>
+                          <a href={`#${item.path}`} className="module-menu-item" aria-current={current ? "page" : undefined}>
                             <span className="module-item-icon"><ItemIcon size={15} /></span>
-                            <span>{item.label}</span>{active === item.path && <Check size={14} className="module-item-check" />}
+                            <span>{item.label}</span>{current && <Check size={14} className="module-item-check" />}
                           </a>
                         </DropdownMenu.Item>;
                       })}

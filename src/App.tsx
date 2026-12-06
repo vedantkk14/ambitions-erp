@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import { TopNav } from "./components/layout/TopNav";
-import { SideToolbar } from "./components/layout/SideToolbar";
 import { PageHeader } from "./components/layout/PageHeader";
 import {
   WorkspaceDialogs,
@@ -13,6 +12,9 @@ import type { Module, ProductionOrder } from "./types";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { findNavigationPage } from "./components/layout/navigation";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
+import { ProcurementRouter } from "./features/procurement/ProcurementRouter";
+import { InventoryRouter } from "./features/inventory/InventoryRouter";
+import { ProductionDashboard } from "./features/production/ProductionDashboard";
 const legacyModules: Module[] = [
     "Dashboard",
     "Sales",
@@ -24,7 +26,11 @@ const legacyModules: Module[] = [
   ];
 function getRoute(): string {
   try {
-    const route = decodeURIComponent(window.location.hash.slice(1));
+    // The query part carries list filters (procurement); routing uses the path only.
+    const route = decodeURIComponent(window.location.hash.slice(1).split("?")[0]).replace(/^\//, "");
+    if (route === "procurement") return "procurement/dashboard";
+    if (route === "inventory") return "inventory/overview";
+    if (route === "production") return "production/dashboard";
     return findNavigationPage(route) || legacyModules.includes(route as Module) ? route : "Dashboard";
   } catch {
     return "Dashboard";
@@ -87,12 +93,6 @@ export default function App() {
         onProfile={() => setAction("profile")}
         onAdd={() => setAction("add")}
       />
-      <SideToolbar
-        onSearch={() => setAction("search")}
-        onAdd={() => setAction("add")}
-        onSettings={() => setAction("settings")}
-        onHelp={() => setAction("help")}
-      />
       <main id="main-content" className="main-content" tabIndex={-1}>
         <PageHeader active={findNavigationPage(active)?.label ?? active} group={findNavigationPage(active)?.group} onSchedule={() => setAction("schedule")} />
         {active === "Dashboard" ? (
@@ -103,8 +103,12 @@ export default function App() {
           />
         ) : legacyModules.includes(active as Module) ? (
           <ModulePage key={active} module={active as Exclude<Module, "Dashboard">} onAction={setAction} />
-        ) : active === "inventory/overview" || active === "production/dashboard" ? (
-          <ModulePage key={active} module={active === "inventory/overview" ? "Stock" : "Manufacturing"} onAction={setAction} />
+        ) : active.startsWith("inventory/") ? (
+          <InventoryRouter />
+        ) : active === "production/dashboard" ? (
+          <ProductionDashboard />
+        ) : active.startsWith("procurement/") ? (
+          <ProcurementRouter />
         ) : <PlaceholderPage title={findNavigationPage(active)?.label ?? active} />}
         <footer className="page-footer">
           <span>
