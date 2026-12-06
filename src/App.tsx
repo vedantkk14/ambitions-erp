@@ -21,6 +21,10 @@ import { initialUnits } from "./types/unit-of-measurement";
 import { ProcurementRouter } from "./features/procurement/ProcurementRouter";
 import { InventoryRouter } from "./features/inventory/InventoryRouter";
 import { ProductionDashboard } from "./features/production/ProductionDashboard";
+import { QuotationsModule } from "./pages/quotations/QuotationsModule";
+import { SalesOrdersModule } from "./pages/salesOrders/SalesOrdersModule";
+import { Toaster } from "./components/ui/toast";
+import { confirmLeave, guardHashChange, readHash } from "./lib/route";
 const legacyModules: Module[] = [
     "Dashboard",
     "Sales",
@@ -32,8 +36,7 @@ const legacyModules: Module[] = [
   ];
 function getRoute(): string {
   try {
-    // The query part carries list filters (procurement); routing uses the path only.
-    const route = decodeURIComponent(window.location.hash.slice(1).split("?")[0]).replace(/^\//, "");
+    const route = readHash().path;
     if (route === "procurement") return "procurement/dashboard";
     if (route === "inventory") return "inventory/overview";
     if (route === "production") return "production/dashboard";
@@ -63,6 +66,7 @@ export default function App() {
       if (!window.confirm("Discard unsaved changes to this record?")) return;
       itemTypeDirty.current = false;
     }
+    if (!confirmLeave()) return;
     setActive(module);
     window.location.hash = module;
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -70,6 +74,7 @@ export default function App() {
   const selectOrder = useCallback((o: ProductionOrder) => setOrder(o), []);
   useEffect(() => {
     const hash = () => {
+      if (!guardHashChange()) return;
       const nextRoute = getRoute();
       if (itemTypeDirty.current && (nextRoute !== activeRoute.current || getAuthMode())) {
         if (!window.confirm("Discard unsaved changes to this record?")) {
@@ -144,6 +149,10 @@ export default function App() {
           <ProductionDashboard />
         ) : active.startsWith("procurement/") ? (
           <ProcurementRouter />
+        ) : active === "crm/quotations" || active.startsWith("crm/quotations/") ? (
+          <QuotationsModule />
+        ) : active === "crm/orders" || active.startsWith("crm/orders/") ? (
+          <SalesOrdersModule />
         ) : <PlaceholderPage title={findNavigationPage(active)?.label ?? active} />}
         <footer className="page-footer">
           <span>
@@ -157,6 +166,7 @@ export default function App() {
           </span>
         </footer>
       </main>
+      <Toaster />
       <WorkspaceDialogs
         action={action}
         onClose={() => setAction(null)}

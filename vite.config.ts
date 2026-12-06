@@ -5,16 +5,12 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        manualChunks: {
-          charts: ["recharts"],
-          animation: ["gsap"],
-          react: ["react", "react-dom"],
-          primitives: [
-            "@radix-ui/react-dialog",
-            "@radix-ui/react-tabs",
-            "@radix-ui/react-tooltip",
-            "@radix-ui/react-dropdown-menu",
-          ],
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return undefined;
+          if (/[\\/]node_modules[\\/](recharts|d3-|victory-vendor)/.test(id)) return "charts";
+          if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return "react";
+          if (/[\\/]node_modules[\\/]@radix-ui[\\/]/.test(id)) return "primitives";
+          return undefined;
         },
       },
     },

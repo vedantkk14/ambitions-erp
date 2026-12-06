@@ -1,0 +1,408 @@
+/* CRM & Sales documents (quotations, sales orders). Built only from existing theme tokens. */
+.q-input {
+  @apply h-11 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-sm text-foreground;
+}
+textarea.q-input {
+  @apply h-auto py-2.5 leading-relaxed;
+  resize: vertical;
+}
+select.q-input {
+  @apply pr-8;
+}
+.q-input[aria-invalid="true"] {
+  border-color: #e8552d;
+}
+.q-input:disabled {
+  @apply cursor-not-allowed opacity-60;
+}
+.q-num {
+  @apply text-right tabular-nums;
+}
+.q-field {
+  @apply flex min-w-0 flex-col gap-1.5 text-sm;
+}
+.q-field > label,
+.q-field > .q-field-label {
+  @apply text-xs font-medium text-muted-foreground;
+}
+.q-error {
+  @apply text-xs text-accent;
+}
+.q-hint {
+  @apply text-xs text-muted-foreground;
+}
+.q-amount {
+  @apply tabular-nums;
+  overflow-wrap: anywhere;
+}
+.q-banner {
+  @apply flex items-start gap-3 rounded-2xl border p-4 text-sm;
+}
+.q-banner-warning {
+  @apply border-accent/25 bg-accent/10;
+}
+.q-banner-info {
+  @apply border-border bg-muted/60;
+}
+.q-banner svg {
+  @apply mt-0.5 shrink-0;
+}
+.q-rev {
+  @apply ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[9px] font-medium text-muted-foreground;
+}
+.q-tabs {
+  @apply flex gap-1 overflow-x-auto rounded-full bg-muted p-1;
+  scrollbar-width: none;
+}
+.q-tabs button {
+  @apply flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-xs font-medium text-muted-foreground;
+}
+.q-tabs button[aria-selected="true"],
+.q-tabs button[data-state="active"] {
+  @apply bg-card text-foreground shadow-sm;
+}
+.q-tabs .count-chip {
+  @apply ml-0;
+}
+.q-tabs button[aria-selected="true"] .count-chip {
+  @apply bg-primary text-primary-foreground;
+}
+.q-sort {
+  @apply inline-flex items-center gap-1 hover:text-foreground;
+}
+.desktop-table tr.q-row {
+  cursor: pointer;
+}
+.q-kpi {
+  @apply flex min-h-[118px] flex-col justify-between gap-3;
+  padding: 20px !important;
+}
+.q-kpi-value {
+  @apply truncate text-[26px] font-semibold leading-none tracking-[-1px];
+}
+
+/* Line items: a grid that is a table on large screens and cards below. */
+.quote-line,
+.quote-lines-head {
+  display: grid;
+  gap: 10px 12px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas:
+    "no actions"
+    "item item"
+    "spec spec"
+    "uom qty"
+    "price disc"
+    "vat total";
+}
+.has-sections .quote-line {
+  grid-template-areas:
+    "no actions"
+    "item item"
+    "spec spec"
+    "section section"
+    "uom qty"
+    "price disc"
+    "vat total";
+}
+.quote-line > .ql-extra {
+  grid-column: 1 / -1;
+}
+.quote-line {
+  @apply border-b border-border py-5;
+}
+.quote-line:last-child {
+  border-bottom: 0;
+}
+.quote-lines-head {
+  display: none;
+}
+.ql-no { grid-area: no; @apply self-center text-xs font-semibold text-muted-foreground; }
+.ql-item { grid-area: item; }
+.ql-spec { grid-area: spec; }
+.ql-section { grid-area: section; }
+.ql-uom { grid-area: uom; }
+.ql-qty { grid-area: qty; }
+.ql-price { grid-area: price; }
+.ql-disc { grid-area: disc; }
+.ql-vat { grid-area: vat; }
+.ql-total { grid-area: total; }
+.ql-extra { grid-row: auto; }
+.ql-actions { grid-area: actions; @apply flex justify-end; }
+.ql-total-value {
+  @apply flex h-11 items-center justify-end text-sm font-semibold;
+}
+@media (min-width: 1024px) {
+  .quote-line,
+  .quote-lines-head,
+  .has-sections .quote-line {
+    grid-template-columns: 24px minmax(0, 1fr) 72px 88px 108px 72px 64px 124px 44px;
+    grid-template-areas:
+      "no item uom qty price disc vat total actions"
+      ".  spec spec spec spec spec spec spec .";
+    gap: 8px 10px;
+  }
+  .has-sections .quote-line {
+    grid-template-areas:
+      "no item uom qty price disc vat total actions"
+      ".  spec spec spec spec section section section .";
+  }
+  .quote-lines-head {
+    @apply border-b border-border pb-2 text-[10px] font-medium text-muted-foreground;
+    grid-template-areas: "no item uom qty price disc vat total actions";
+  }
+  .quote-line {
+    @apply py-3;
+  }
+  .ql-no {
+    @apply h-11;
+    display: flex;
+    align-items: center;
+  }
+  .quote-line > .ql-extra {
+    grid-column: 2 / 9;
+  }
+  .quote-line .ql-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1279px), (min-width: 1280px) and (max-width: 1439px) {
+  .quote-line,
+  .quote-lines-head,
+  .has-sections .quote-line {
+    grid-template-columns: 22px minmax(0, 1fr) 64px 80px 100px 64px 58px 112px 44px;
+  }
+}
+
+.quote-form-layout {
+  @apply grid items-start gap-5;
+}
+@media (min-width: 1280px) {
+  .quote-form-layout {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+  .quote-totals {
+    position: sticky;
+    top: 112px;
+  }
+}
+.quote-mobile-bar {
+  @apply sticky bottom-0 z-30 -mx-4 mt-5 flex items-center gap-3 border-t border-border bg-card/95 px-4 py-3 backdrop-blur;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom));
+}
+@media (min-width: 1280px) {
+  .quote-mobile-bar {
+    display: none;
+  }
+}
+.totals-list > div {
+  @apply flex items-baseline justify-between gap-4 py-1.5 text-sm;
+}
+.totals-list dt {
+  @apply shrink-0 text-muted-foreground;
+}
+.totals-list dd {
+  @apply text-right font-medium tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* Detail view */
+.q-detail-grid {
+  @apply grid gap-x-8 sm:grid-cols-2;
+}
+.q-detail-grid .details-list > div {
+  @apply items-start;
+}
+.q-detail-grid dd {
+  @apply min-w-0;
+  overflow-wrap: anywhere;
+}
+.q-timeline li {
+  @apply relative flex gap-3 pb-6 pl-1;
+}
+.q-timeline li::before {
+  content: "";
+  @apply absolute bottom-0 left-[19px] top-10 w-px bg-border;
+}
+.q-timeline li:last-child::before {
+  display: none;
+}
+
+/* A4 print view */
+.quote-sheet-wrap {
+  @apply overflow-x-auto rounded-3xl;
+}
+.quote-sheet {
+  width: 210mm;
+  min-height: 297mm;
+  margin: 0 auto;
+  padding: 16mm 15mm;
+  background: #fff;
+  color: #18211b;
+  font-size: 9.5pt;
+  line-height: 1.45;
+  @apply shadow-card;
+}
+.quote-sheet table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.quote-sheet th {
+  @apply border-b border-t px-2 py-2 text-left text-[8pt] font-semibold uppercase;
+  letter-spacing: 0.6px;
+  border-color: #d9ded9;
+  background: #f4f6f4;
+}
+.quote-sheet td {
+  @apply px-2 py-2 align-top;
+  border-bottom: 1px solid #eceeec;
+}
+.quote-letterhead {
+  @apply flex items-start justify-between gap-6 border-b pb-5;
+  border-color: #18211b;
+}
+.quote-wordmark {
+  @apply text-[22pt] font-bold;
+  letter-spacing: 6px;
+}
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+  body.printing-quote {
+    background: #fff;
+  }
+  body.printing-quote .top-nav,
+  body.printing-quote .side-toolbar,
+  body.printing-quote .page-heading,
+  body.printing-quote .page-footer,
+  body.printing-quote .skip-link,
+  body.printing-quote .q-no-print {
+    display: none !important;
+  }
+  body.printing-quote .main-content {
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+  body.printing-quote .quote-sheet-wrap {
+    overflow: visible;
+  }
+  body.printing-quote .quote-sheet {
+    box-shadow: none;
+    margin: 0;
+  }
+  .quote-sheet tr {
+    break-inside: avoid;
+  }
+}
+
+/* Progress, fulfilment and tracking */
+.q-progress {
+  @apply h-1.5 w-full overflow-hidden rounded-full bg-muted;
+}
+.q-progress > span {
+  @apply block h-full rounded-full bg-positive;
+}
+.q-track li {
+  @apply relative flex gap-3 pb-5;
+}
+.q-track li::before {
+  content: "";
+  @apply absolute bottom-0 left-[13px] top-8 w-px bg-border;
+}
+.q-track li:last-child::before {
+  display: none;
+}
+.q-track-dot {
+  @apply flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border bg-card text-muted-foreground;
+}
+.q-track li[data-state="done"] .q-track-dot {
+  @apply border-positive bg-positive text-white;
+}
+.q-track li[data-state="current"] .q-track-dot {
+  @apply border-primary text-primary;
+  box-shadow: 0 0 0 4px hsl(var(--primary) / 0.12);
+}
+.q-track li[data-state="future"] {
+  @apply opacity-50;
+}
+
+/* ---------- Customer Orders: list, dispatch sheet, dev pill ---------- */
+.sheet-content {
+  position: fixed;
+  z-index: 50;
+  inset: auto 0 0 0;
+  display: flex;
+  max-height: 92dvh;
+  flex-direction: column;
+  border-radius: 24px 24px 0 0;
+  background: hsl(var(--card));
+  box-shadow: 0 -20px 60px -20px rgba(24, 39, 28, 0.35);
+  outline: none;
+  animation: sheet-up 0.22s ease-out;
+}
+@media (min-width: 640px) {
+  .sheet-content {
+    inset: 0 0 0 auto;
+    width: min(620px, 100vw);
+    height: 100dvh;
+    max-height: none;
+    border-radius: 24px 0 0 24px;
+    animation-name: sheet-left;
+  }
+}
+@keyframes sheet-up {
+  from { transform: translateY(24px); opacity: 0; }
+}
+@keyframes sheet-left {
+  from { transform: translateX(24px); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet-content { animation: none; }
+}
+/* Status tabs scroll sideways on small screens, with soft edges. */
+@media (max-width: 1023px) {
+  .q-tabs-fade {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 18px, #000 calc(100% - 18px), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 18px, #000 calc(100% - 18px), transparent);
+    padding-inline: 12px;
+  }
+}
+.so-scroll {
+  max-height: min(72vh, 1100px);
+  overflow: auto;
+}
+.so-scroll table {
+  width: 100%;
+  table-layout: fixed;
+}
+.so-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: hsl(var(--card));
+  box-shadow: inset 0 -1px 0 hsl(var(--border));
+}
+.so-scroll tbody tr.q-row:hover td {
+  background: hsl(var(--muted) / 0.55);
+}
+.dev-pill {
+  position: fixed;
+  right: 16px;
+  bottom: 96px;
+  z-index: 40;
+}
+@media (min-width: 1024px) {
+  .dev-pill { bottom: 20px; }
+}
+@media print {
+  .dev-pill { display: none; }
+}
