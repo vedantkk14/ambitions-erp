@@ -29,37 +29,37 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
   }
 
   return (
+    <div className="auth-screen">
+      <div className="auth-screen-art" aria-hidden="true">
+        <span className="auth-screen-art-grid" />
+        <span className="auth-screen-art-panel auth-screen-art-panel-one" />
+        <span className="auth-screen-art-panel auth-screen-art-panel-two" />
+        <span className="auth-screen-art-rule" />
+      </div>
     <div className="auth-page">
+      <aside className="auth-brand-panel" aria-labelledby="auth-workspace-title">
+        <div className="auth-pattern" aria-hidden="true" />
+        <a href="#Dashboard" className="auth-brand-logo" aria-label="Ambitions dashboard">
+          <img src={logo} alt="Ambitions Metal Products LLC" width="282" height="65" />
+        </a>
+        <div className="auth-brand-copy">
+          <span className="auth-brand-line" aria-hidden="true" />
+          <p className="auth-brand-eyebrow">AMBITIONS ERP</p>
+          <h2 id="auth-workspace-title">Built for the{" "}<br />work ahead.</h2>
+          <p>Bring your sales, production, and inventory together in one workspace.</p>
+          <div className="auth-brand-footer">AMBITIONS METAL PRODUCTS LLC <span>·</span> DUBAI, UAE</div>
+        </div>
+      </aside>
       <div className="auth-main">
-        <header className="auth-header">
-          <a
-            href="#Dashboard"
-            className="brand"
-            aria-label="Ambitions dashboard"
-          >
-            <img
-              src={logo}
-              alt="Ambitions Metal Products LLC"
-              width="282"
-              height="65"
-              className="brand-logo"
-            />
-          </a>
-        </header>
-
         <main className="auth-layout">
           <section className="auth-form-panel" aria-labelledby="auth-title">
             <div className="auth-form-inner">
+              <p className="auth-form-eyebrow">YOUR WORKSPACE</p>
               <h1 id="auth-title">
-                {isSignup ? "Create an account" : "Login"}
+                {isSignup ? "Create your account" : "Welcome to Ambitions"}
               </h1>
               <p className="auth-intro">
-                {isSignup
-                  ? "Already have an account? "
-                  : "Don’t have an account? "}
-                <a href={isSignup ? "#login" : "#signup"}>
-                  {isSignup ? "Sign in" : "Create your account"}
-                </a>
+                {isSignup ? "Enter your details to set up your profile." : "Sign in to continue to your workspace."}
               </p>
               <form
                 className="auth-form"
@@ -130,6 +130,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
                   Demo workspace · Use sample details. Credentials aren’t saved.
                 </p>
               </form>
+              <p className="auth-switch">{isSignup ? "Already have an account?" : "New to Ambitions?"}{" "}<a href={isSignup ? "#login" : "#signup"}>{isSignup ? "Sign in" : "Create an account"}</a></p>
             </div>
           </section>
         </main>
@@ -140,27 +141,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
         </footer>
       </div>
 
-      <aside
-        className="auth-brand-panel"
-        aria-labelledby="auth-workspace-title"
-      >
-        <div className="auth-art" aria-hidden="true">
-          {Array.from({ length: 8 }, (_, index) => (
-            <span
-              key={index}
-              className={`auth-facet auth-facet-${index + 1}`}
-            />
-          ))}
-        </div>
-        <div className="auth-brand-copy">
-          <h2 id="auth-workspace-title">
-            {isSignup ? "Build with " : "Welcome "}
-            <br />
-            {isSignup ? "Ambitions." : "Back."}
-          </h2>
-          <p>Sales, production, and dispatch in one workspace.</p>
-        </div>
-      </aside>
+    </div>
     </div>
   );
 }

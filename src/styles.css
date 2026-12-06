@@ -150,10 +150,10 @@
     box-shadow: inset 0 0 0 3px hsl(var(--card));
   }
   .main-content {
-    width: calc(100% - 144px);
-    max-width: 1552px;
+    width: calc(100% - 64px);
+    max-width: 1660px;
     margin: 34px auto 0;
-    padding-left: 24px;
+    padding-left: 0;
   }
   .page-heading {
     @apply mb-6 flex items-end justify-between gap-4;
@@ -828,8 +828,8 @@
     gap: 14px;
   }
   .main-content {
-    width: calc(100% - 116px);
-    padding-left: 18px;
+    width: calc(100% - 64px);
+    padding-left: 0;
   }
   .greeting-actions {
     gap: 5px;

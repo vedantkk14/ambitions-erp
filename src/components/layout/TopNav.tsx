@@ -9,6 +9,8 @@ export function TopNav({
   onNotifications,
   onProfile,
   onAdd,
+  onSettings,
+  onHelp,
 }: {
   active: string;
   onChange: (m: string) => void;
@@ -16,6 +18,8 @@ export function TopNav({
   onNotifications: () => void;
   onProfile: () => void;
   onAdd: () => void;
+  onSettings: () => void;
+  onHelp: () => void;
 }) {
   return (
     <header className="top-nav">
@@ -32,13 +36,12 @@ export function TopNav({
       </a>
       <ModuleNavigation active={active} onChange={onChange} />
       <div className="flex shrink-0 items-center gap-2">
-        <Button variant="ghost" size="icon" aria-label="Quick add" onClick={onAdd} className="md:hidden"><Plus size={18} /></Button>
+        <Button variant="ghost" size="icon" aria-label="Quick add" onClick={onAdd}><Plus size={18} /></Button>
         <Button
           variant="ghost"
           size="icon"
           aria-label="Search workspace"
           onClick={onSearch}
-          className="md:hidden"
         >
           <Search size={18} />
         </Button>
@@ -75,6 +78,12 @@ export function TopNav({
               <DropdownMenu.Separator className="my-1 h-px bg-border" />
               <DropdownMenu.Item onSelect={onProfile} className="dropdown-item">
                 Profile & workspace
+              </DropdownMenu.Item>
+              <DropdownMenu.Item onSelect={onSettings} className="dropdown-item">
+                Workspace settings
+              </DropdownMenu.Item>
+              <DropdownMenu.Item onSelect={onHelp} className="dropdown-item">
+                Help & shortcuts
               </DropdownMenu.Item>
               <DropdownMenu.Item asChild className="dropdown-item">
                 <a href="#login">Sign in or create an account</a>

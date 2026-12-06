@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { TopNav } from "./components/layout/TopNav";
-import { SideToolbar } from "./components/layout/SideToolbar";
 import { PageHeader } from "./components/layout/PageHeader";
 import {
   WorkspaceDialogs,
@@ -13,6 +12,12 @@ import type { Module, ProductionOrder } from "./types";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { findNavigationPage } from "./components/layout/navigation";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
+import { ItemTypesPage } from "./pages/ItemTypesPage";
+import { initialItemTypes } from "./types/item-type";
+import { initialMaterialTypes, type MasterType } from "./types/material-type";
+import { MasterTypesPage } from "./pages/MasterTypesPage";
+import { initialStorageConditions } from "./types/storage-condition";
+import { initialUnits } from "./types/unit-of-measurement";
 const legacyModules: Module[] = [
     "Dashboard",
     "Sales",
@@ -35,11 +40,22 @@ export default function App() {
   const [authMode, setAuthMode] = useState(getAuthMode);
   const [action, setAction] = useState<WorkspaceAction>(null);
   const [order, setOrder] = useState<ProductionOrder | null>(null);
+  const [itemTypes, setItemTypes] = useState<MasterType[]>(initialItemTypes);
+  const [materialTypes, setMaterialTypes] = useState<MasterType[]>(initialMaterialTypes);
+  const [storageConditions, setStorageConditions] = useState<MasterType[]>(initialStorageConditions);
+  const [units, setUnits] = useState<MasterType[]>(initialUnits);
+  const itemTypeDirty = useRef(false);
+  const activeRoute = useRef(active);
+  activeRoute.current = active;
   useEffect(() => {
     document.documentElement.classList.remove("dark");
     try { localStorage.removeItem("ambitions-theme"); } catch { /* Storage may be disabled. */ }
   }, []);
   const navigate = useCallback((module: string) => {
+    if (itemTypeDirty.current && module !== activeRoute.current) {
+      if (!window.confirm("Discard unsaved changes to this record?")) return;
+      itemTypeDirty.current = false;
+    }
     setActive(module);
     window.location.hash = module;
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -47,8 +63,16 @@ export default function App() {
   const selectOrder = useCallback((o: ProductionOrder) => setOrder(o), []);
   useEffect(() => {
     const hash = () => {
+      const nextRoute = getRoute();
+      if (itemTypeDirty.current && (nextRoute !== activeRoute.current || getAuthMode())) {
+        if (!window.confirm("Discard unsaved changes to this record?")) {
+          history.replaceState(null, "", `#${activeRoute.current}`);
+          return;
+        }
+        itemTypeDirty.current = false;
+      }
       const nextAuthMode = getAuthMode();
-      setActive(getRoute());
+      setActive(nextRoute);
       setAuthMode(nextAuthMode);
       if (nextAuthMode) {
         setAction(null);
@@ -86,21 +110,25 @@ export default function App() {
         onNotifications={() => setAction("notifications")}
         onProfile={() => setAction("profile")}
         onAdd={() => setAction("add")}
-      />
-      <SideToolbar
-        onSearch={() => setAction("search")}
-        onAdd={() => setAction("add")}
         onSettings={() => setAction("settings")}
         onHelp={() => setAction("help")}
       />
       <main id="main-content" className="main-content" tabIndex={-1}>
-        <PageHeader active={findNavigationPage(active)?.label ?? active} group={findNavigationPage(active)?.group} onSchedule={() => setAction("schedule")} />
+        {!["masters/item-types", "masters/material-types", "masters/storage-conditions", "masters/units"].includes(active) && <PageHeader active={findNavigationPage(active)?.label ?? active} group={findNavigationPage(active)?.group} onSchedule={() => setAction("schedule")} />}
         {active === "Dashboard" ? (
           <DashboardPage
             onAction={setAction}
             onOrder={selectOrder}
             onNavigate={navigate}
           />
+        ) : active === "masters/item-types" ? (
+          <ItemTypesPage records={itemTypes} onChange={setItemTypes} onDirtyChange={(value) => { itemTypeDirty.current = value; }} />
+        ) : active === "masters/material-types" ? (
+          <MasterTypesPage key="material" kind="material" records={materialTypes} onChange={setMaterialTypes} onDirtyChange={(value) => { itemTypeDirty.current = value; }} />
+        ) : active === "masters/storage-conditions" ? (
+          <MasterTypesPage key="storage" kind="storage" records={storageConditions} onChange={setStorageConditions} onDirtyChange={(value) => { itemTypeDirty.current = value; }} />
+        ) : active === "masters/units" ? (
+          <MasterTypesPage key="unit" kind="unit" records={units} onChange={setUnits} onDirtyChange={(value) => { itemTypeDirty.current = value; }} />
         ) : legacyModules.includes(active as Module) ? (
           <ModulePage key={active} module={active as Exclude<Module, "Dashboard">} onAction={setAction} />
         ) : active === "inventory/overview" || active === "production/dashboard" ? (
