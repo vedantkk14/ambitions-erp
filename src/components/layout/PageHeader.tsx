@@ -1,6 +1,20 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { ChevronRight, ArrowUpRight } from "lucide-react";
 import { useClock } from "../../hooks/use-clock";
 import { useDashboardSummary } from "../../hooks/use-dashboard";
+
+const PAGE_ACTIONS_SLOT = "page-header-actions";
+const PAGE_DESCRIPTION_SLOT = "page-header-description";
+
+/** Renders page-level actions next to the title, or a one-line description under it. */
+export function PageHeaderSlot({ slot, children }: { slot: "actions" | "description"; children: ReactNode }) {
+  const [target, setTarget] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setTarget(document.getElementById(slot === "actions" ? PAGE_ACTIONS_SLOT : PAGE_DESCRIPTION_SLOT));
+  }, [slot]);
+  return target ? createPortal(children, target) : null;
+}
 export function PageHeader({
   active,
   onSchedule,
@@ -14,14 +28,19 @@ export function PageHeader({
   const { data } = useDashboardSummary();
   return (
     <div className="page-heading">
-      <div>
+      <div className="min-w-0 flex-1">
         <div className="breadcrumb">
           <span>Dubai Investment Park</span>
           <ChevronRight size={12} />
           {group && group !== active && <><span>{group}</span><ChevronRight size={12} /></>}
           <span className="text-foreground">{active}</span>
         </div>
-        <h1>{active}</h1>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+          <h1>{active}</h1>
+          {/* Pages fill these through <PageHeaderSlot>; both stay empty otherwise. */}
+          <div id={PAGE_ACTIONS_SLOT} className="flex flex-wrap items-center gap-2 empty:hidden" />
+        </div>
+        <div id={PAGE_DESCRIPTION_SLOT} className="empty:hidden" />
       </div>
       <button
         className="live-status"

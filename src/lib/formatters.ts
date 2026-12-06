@@ -54,3 +54,62 @@ export function timelineNow(date: Date) {
   const minute = Number(parts.find((p) => p.type === "minute")?.value);
   return Math.min(98, Math.max(2, ((hour + minute / 60 - 7) / 10) * 100));
 }
+
+const longDateFormat = new Intl.DateTimeFormat("en-GB", {
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+  timeZone: "Asia/Dubai",
+});
+const dateTimeFormat = new Intl.DateTimeFormat("en-GB", {
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: "Asia/Dubai",
+});
+const quantityFormat = new Intl.NumberFormat("en-AE", {
+  maximumFractionDigits: 3,
+});
+const moneyFormats = new Map<string, Intl.NumberFormat>();
+/** "04 Dec 2026" in Asia/Dubai. Accepts yyyy-mm-dd or a full ISO timestamp. */
+export const longDate = (iso: string) => longDateFormat.format(new Date(iso));
+export const dateTime = (iso: string) => dateTimeFormat.format(new Date(iso));
+export const quantity = (value: number) => quantityFormat.format(value);
+/** Formats an integer amount in minor units (fils, halalas, cents). */
+export function money(minor: number, currency: string, compactNotation = false) {
+  const key = `${currency}:${compactNotation}`;
+  let format = moneyFormats.get(key);
+  if (!format) {
+    format = new Intl.NumberFormat("en-AE", {
+      style: "currency",
+      currency,
+      currencyDisplay: "code",
+      ...(compactNotation
+        ? { notation: "compact", maximumFractionDigits: 2 }
+        : { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+    });
+    moneyFormats.set(key, format);
+  }
+  return format.format(minor / 100);
+}
+/** Today's date in Dubai as yyyy-mm-dd. */
+export const dubaiToday = (now = new Date()) =>
+  new Intl.DateTimeFormat("en-CA", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    timeZone: "Asia/Dubai",
+  }).format(now);
+export function addDays(iso: string, days: number) {
+  const date = new Date(`${iso}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+export const daysBetween = (from: string, to: string) =>
+  Math.round(
+    (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) /
+      86_400_000,
+  );

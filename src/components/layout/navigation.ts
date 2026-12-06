@@ -53,7 +53,7 @@ export function findNavigationPage(path: string) {
   for (const group of navigationGroups) {
     if (group.path === path) return { label: group.label, group: group.label };
     for (const section of group.sections) {
-      const item = section.items.find((page) => page.path === path);
+      const item = section.items.find((page) => page.path === path || path.startsWith(`${page.path}/`));
       if (item) return { ...item, group: group.label, section: section.label };
     }
   }

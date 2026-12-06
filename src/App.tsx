@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import { TopNav } from "./components/layout/TopNav";
-import { SideToolbar } from "./components/layout/SideToolbar";
 import { PageHeader } from "./components/layout/PageHeader";
 import {
   WorkspaceDialogs,
@@ -13,6 +12,10 @@ import type { Module, ProductionOrder } from "./types";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { findNavigationPage } from "./components/layout/navigation";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
+import { QuotationsModule } from "./pages/quotations/QuotationsModule";
+import { SalesOrdersModule } from "./pages/salesOrders/SalesOrdersModule";
+import { Toaster } from "./components/ui/toast";
+import { confirmLeave, guardHashChange, readHash } from "./lib/route";
 const legacyModules: Module[] = [
     "Dashboard",
     "Sales",
@@ -24,7 +27,7 @@ const legacyModules: Module[] = [
   ];
 function getRoute(): string {
   try {
-    const route = decodeURIComponent(window.location.hash.slice(1));
+    const route = readHash().path;
     return findNavigationPage(route) || legacyModules.includes(route as Module) ? route : "Dashboard";
   } catch {
     return "Dashboard";
@@ -40,6 +43,7 @@ export default function App() {
     try { localStorage.removeItem("ambitions-theme"); } catch { /* Storage may be disabled. */ }
   }, []);
   const navigate = useCallback((module: string) => {
+    if (!confirmLeave()) return;
     setActive(module);
     window.location.hash = module;
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -47,6 +51,7 @@ export default function App() {
   const selectOrder = useCallback((o: ProductionOrder) => setOrder(o), []);
   useEffect(() => {
     const hash = () => {
+      if (!guardHashChange()) return;
       const nextAuthMode = getAuthMode();
       setActive(getRoute());
       setAuthMode(nextAuthMode);
@@ -87,12 +92,6 @@ export default function App() {
         onProfile={() => setAction("profile")}
         onAdd={() => setAction("add")}
       />
-      <SideToolbar
-        onSearch={() => setAction("search")}
-        onAdd={() => setAction("add")}
-        onSettings={() => setAction("settings")}
-        onHelp={() => setAction("help")}
-      />
       <main id="main-content" className="main-content" tabIndex={-1}>
         <PageHeader active={findNavigationPage(active)?.label ?? active} group={findNavigationPage(active)?.group} onSchedule={() => setAction("schedule")} />
         {active === "Dashboard" ? (
@@ -103,6 +102,10 @@ export default function App() {
           />
         ) : legacyModules.includes(active as Module) ? (
           <ModulePage key={active} module={active as Exclude<Module, "Dashboard">} onAction={setAction} />
+        ) : active === "crm/quotations" || active.startsWith("crm/quotations/") ? (
+          <QuotationsModule />
+        ) : active === "crm/orders" || active.startsWith("crm/orders/") ? (
+          <SalesOrdersModule />
         ) : active === "inventory/overview" || active === "production/dashboard" ? (
           <ModulePage key={active} module={active === "inventory/overview" ? "Stock" : "Manufacturing"} onAction={setAction} />
         ) : <PlaceholderPage title={findNavigationPage(active)?.label ?? active} />}
@@ -118,6 +121,7 @@ export default function App() {
           </span>
         </footer>
       </main>
+      <Toaster />
       <WorkspaceDialogs
         action={action}
         onClose={() => setAction(null)}
