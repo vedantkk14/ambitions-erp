@@ -1,0 +1,53 @@
+"""One error envelope for exceptions raised from DRF views."""
+
+import logging
+
+from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
+from django.http import Http404
+from rest_framework import exceptions, status
+from rest_framework.response import Response
+from rest_framework.views import exception_handler as drf_exception_handler
+
+logger = logging.getLogger(__name__)
+
+
+def exception_handler(exc, context):
+    response = drf_exception_handler(exc, context)
+    if response is None:
+        logger.error("Unhandled API exception", exc_info=(type(exc), exc, exc.__traceback__))
+        return Response(
+            {
+                "error": {
+                    "code": "error",
+                    "message": "An unexpected error occurred.",
+                    "details": None,
+                }
+            },
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        )
+
+    details = None
+    if isinstance(exc, exceptions.ValidationError):
+        code = "validation_error"
+        message = "Validation failed."
+        details = response.data
+        if not isinstance(details, (dict, list)):
+            details = [details]
+    else:
+        if isinstance(exc, (exceptions.NotFound, Http404)):
+            code = "not_found"
+        elif isinstance(exc, (exceptions.PermissionDenied, DjangoPermissionDenied)):
+            code = "permission_denied"
+        else:
+            code = "error"
+        data = response.data
+        if isinstance(data, dict) and isinstance(data.get("detail"), str):
+            message = str(data["detail"])
+        elif isinstance(data, str):
+            message = data
+        else:
+            message = "Request failed."
+            details = data if isinstance(data, (dict, list)) else None
+
+    response.data = {"error": {"code": code, "message": message, "details": details}}
+    return response

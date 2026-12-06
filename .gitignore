@@ -7,3 +7,23 @@ dist/
 *.tsbuildinfo
 test-results/
 playwright-report/
+
+# Python / Django
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+.env
+.env.*
+!.env.example
+media/
+staticfiles/
+
+# Local tools and isolated verification databases
+.cache/
+.vite/
