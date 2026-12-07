@@ -30,10 +30,10 @@ export interface LineField {
  */
 export function LineEditor({
   // Generic over any form: RHF's path types can't be expressed for a reusable editor.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+
   form, name, fields, newRow, addLabel, summary, readOnly, emptyText, rowError, maxRows,
 }: {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+
   form: UseFormReturn<any, any, any>;
   name: string;
   fields: LineField[];

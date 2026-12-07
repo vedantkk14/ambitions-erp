@@ -329,7 +329,7 @@ export function CostMarginPanel({
 /** Dev-only role switcher for testing permissions. */
 export function RoleSwitcher() {
   const { user } = useSession();
-  if (!import.meta.env.DEV) return null;
+  if (!import.meta.env.DEV || import.meta.env.VITE_USE_MOCK_AUTH !== "true") return null;
   return (
     <div className="q-no-print flex flex-wrap items-center justify-end gap-2 text-xs text-muted-foreground">
       <label htmlFor="dev-role" className="font-medium">
@@ -356,7 +356,7 @@ export function RoleSwitcher() {
 export function DevRolePill() {
   const { user } = useSession();
   const [open, setOpen] = useState(false);
-  if (!import.meta.env.DEV) return null;
+  if (!import.meta.env.DEV || import.meta.env.VITE_USE_MOCK_AUTH !== "true") return null;
   return (
     <div className="dev-pill q-no-print">
       {open && (
@@ -377,10 +377,10 @@ export function DevRolePill() {
         type="button"
         className="ml-auto flex min-h-11 items-center gap-2 rounded-full bg-foreground px-4 text-xs font-semibold text-background shadow-lg"
         aria-expanded={open}
-        aria-label={`Developer tools, role ${roles[user.role].label}`}
+        aria-label={`Developer tools, role ${(roles[user.role as Role]?.label ?? user.role)}`}
         onClick={() => setOpen((value) => !value)}
       >
-        DEV · {roles[user.role].label}
+        DEV · {(roles[user.role as Role]?.label ?? user.role)}
       </button>
     </div>
   );

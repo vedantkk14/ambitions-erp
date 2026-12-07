@@ -7,7 +7,11 @@ import {
 } from "./components/layout/WorkspaceDialogs";
 import { DashboardPage } from "./pages/DashboardPage";
 import { ModulePage } from "./pages/ModulePage";
-import { AuthPage, getAuthMode } from "./pages/AuthPage";
+import { AuthPage, publicAuthPath } from "./pages/AuthPage";
+import { useAuth } from "./shared/auth/AuthProvider";
+import { BrandedLoader, ProtectedRoute, RequirePermission } from "./shared/auth/ProtectedRoute";
+import { SecurityPage } from "./shared/auth/SecurityPage";
+import { go, safeNext } from "./shared/auth/api";
 import type { Module, ProductionOrder } from "./types";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { findNavigationPage } from "./components/layout/navigation";
@@ -36,7 +40,9 @@ const legacyModules: Module[] = [
   ];
 function getRoute(): string {
   try {
+    if (window.location.pathname === "/account/security" && !window.location.hash) return "account/security";
     const route = readHash().path;
+    if (route === "account/security") return route;
     if (route === "procurement") return "procurement/dashboard";
     if (route === "inventory") return "inventory/overview";
     if (route === "production") return "production/dashboard";
@@ -46,8 +52,23 @@ function getRoute(): string {
   }
 }
 export default function App() {
+  const auth = useAuth();
+  const [publicPath, setPublicPath] = useState(publicAuthPath);
+  useEffect(() => {
+    const update = () => setPublicPath(publicAuthPath());
+    window.addEventListener("popstate", update);
+    window.addEventListener("hashchange", update);
+    return () => { window.removeEventListener("popstate", update); window.removeEventListener("hashchange", update); };
+  }, []);
+  useEffect(() => {
+    if (auth.status === "authenticated" && publicPath === "/login") go(safeNext(new URLSearchParams(window.location.search).get("next")));
+  }, [auth.status, publicPath]);
+  if (auth.status === "loading") return <BrandedLoader />;
+  if (publicPath) return <AuthPage key={publicPath} path={publicPath} />;
+  return <ProtectedRoute><Workspace /></ProtectedRoute>;
+}
+function Workspace() {
   const [active, setActive] = useState<string>(getRoute);
-  const [authMode, setAuthMode] = useState(getAuthMode);
   const [action, setAction] = useState<WorkspaceAction>(null);
   const [order, setOrder] = useState<ProductionOrder | null>(null);
   const [itemTypes, setItemTypes] = useState<MasterType[]>(initialItemTypes);
@@ -76,24 +97,17 @@ export default function App() {
     const hash = () => {
       if (!guardHashChange()) return;
       const nextRoute = getRoute();
-      if (itemTypeDirty.current && (nextRoute !== activeRoute.current || getAuthMode())) {
+      if (itemTypeDirty.current && nextRoute !== activeRoute.current) {
         if (!window.confirm("Discard unsaved changes to this record?")) {
           history.replaceState(null, "", `#${activeRoute.current}`);
           return;
         }
         itemTypeDirty.current = false;
       }
-      const nextAuthMode = getAuthMode();
       setActive(nextRoute);
-      setAuthMode(nextAuthMode);
-      if (nextAuthMode) {
-        setAction(null);
-        setOrder(null);
-        window.scrollTo({ top: 0, behavior: "instant" });
-      }
     };
     const keyboard = (event: KeyboardEvent) => {
-      if (!getAuthMode() && (event.ctrlKey || event.metaKey) && event.key === "k") {
+      if ((event.ctrlKey || event.metaKey) && event.key === "k") {
         event.preventDefault();
         setAction("search");
       }
@@ -106,10 +120,8 @@ export default function App() {
     };
   }, []);
   useEffect(() => {
-    document.title = `${authMode === "login" ? "Sign in" : authMode === "signup" ? "Create account" : findNavigationPage(active)?.label ?? active} · Ambitions`;
-  }, [active, authMode]);
-  if (authMode)
-    return <AuthPage key={authMode} mode={authMode} />;
+    document.title = `${findNavigationPage(active)?.label ?? active} · Ambitions`;
+  }, [active]);
   return (
     <TooltipProvider>
       <a href="#main-content" className="skip-link">
@@ -134,13 +146,15 @@ export default function App() {
             onNavigate={navigate}
           />
         ) : active === "masters/item-types" ? (
-          <ItemTypesPage records={itemTypes} onChange={setItemTypes} onDirtyChange={(value) => { itemTypeDirty.current = value; }} />
+          <RequirePermission perm="masters.edit"><ItemTypesPage records={itemTypes} onChange={setItemTypes} onDirtyChange={(value) => { itemTypeDirty.current = value; }} /></RequirePermission>
         ) : active === "masters/material-types" ? (
-          <MasterTypesPage key="material" kind="material" records={materialTypes} onChange={setMaterialTypes} onDirtyChange={(value) => { itemTypeDirty.current = value; }} />
+          <RequirePermission perm="masters.edit"><MasterTypesPage key="material" kind="material" records={materialTypes} onChange={setMaterialTypes} onDirtyChange={(value) => { itemTypeDirty.current = value; }} /></RequirePermission>
         ) : active === "masters/storage-conditions" ? (
-          <MasterTypesPage key="storage" kind="storage" records={storageConditions} onChange={setStorageConditions} onDirtyChange={(value) => { itemTypeDirty.current = value; }} />
+          <RequirePermission perm="masters.edit"><MasterTypesPage key="storage" kind="storage" records={storageConditions} onChange={setStorageConditions} onDirtyChange={(value) => { itemTypeDirty.current = value; }} /></RequirePermission>
         ) : active === "masters/units" ? (
-          <MasterTypesPage key="unit" kind="unit" records={units} onChange={setUnits} onDirtyChange={(value) => { itemTypeDirty.current = value; }} />
+          <RequirePermission perm="masters.edit"><MasterTypesPage key="unit" kind="unit" records={units} onChange={setUnits} onDirtyChange={(value) => { itemTypeDirty.current = value; }} /></RequirePermission>
+        ) : active === "account/security" ? (
+          <SecurityPage />
         ) : legacyModules.includes(active as Module) ? (
           <ModulePage key={active} module={active as Exclude<Module, "Dashboard">} onAction={setAction} />
         ) : active.startsWith("inventory/") ? (

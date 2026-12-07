@@ -98,12 +98,12 @@ export const salesOrderFieldsSchema = z.object({
   salespersonId: z.string().min(1, "Choose a salesperson."),
   currency: currencySchema,
   exchangeRate: z
-    .number({ invalid_type_error: "Enter an exchange rate." })
+    .number({ error: "Enter an exchange rate." })
     .gt(0, "Exchange rate must be more than 0."),
   paymentTerms: z.string().trim(),
   advanceType: z.enum(["percent", "amount"]),
   advanceValue: z
-    .number({ invalid_type_error: "Enter an advance, or 0." })
+    .number({ error: "Enter an advance, or 0." })
     .min(0, "Advance can't be negative."),
   notes: z.string(),
   useSections: z.boolean(),

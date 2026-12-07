@@ -51,7 +51,7 @@ export function ProductionDashboard() {
 
   // Supervisors start on their own line and shift (once per session; "Reset filters" then sticks).
   useEffect(() => {
-    if (me?.role !== "supervisor" || !me.lineId) return;
+    if (!me?.lineId) return;
     try { if (sessionStorage.getItem(SUPERVISOR_KEY)) return; sessionStorage.setItem(SUPERVISOR_KEY, "1"); } catch { /* storage disabled */ }
     if (!params.get("line") && !params.get("shift")) {
       setFilters({ line: me.lineId, shift: me.shift ?? null });

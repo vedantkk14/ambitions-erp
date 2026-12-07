@@ -8,7 +8,7 @@ import { t, type I18nKey } from "../i18n";
 import type { Role } from "../types";
 
 const ROLES: Role[] = ["admin", "proc_manager", "buyer", "viewer"];
-export const roleLabel = (r: Role) => t(`role.${r}` as I18nKey);
+export const roleLabel = (r: string) => t(`role.${r}` as I18nKey);
 
 /** Demo-only: switch mock user/role and force error states to test permissions and edge cases. */
 export function DevRoleSwitcher({ roles = ROLES, children }: {
@@ -22,6 +22,7 @@ export function DevRoleSwitcher({ roles = ROLES, children }: {
   const qc = useQueryClient();
   const [fail, setFail] = useState(devFlags.failLists);
   const [conflict, setConflict] = useState(devFlags.conflictNextSave);
+  if (!import.meta.env.DEV || import.meta.env.VITE_USE_MOCK_AUTH !== "true") return null;
   return (
     <div className="proc-devbar no-print">
       <FlaskConical size={13} aria-hidden="true" />

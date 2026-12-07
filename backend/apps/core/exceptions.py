@@ -34,7 +34,11 @@ def exception_handler(exc, context):
         if not isinstance(details, (dict, list)):
             details = [details]
     else:
-        if isinstance(exc, (exceptions.NotFound, Http404)):
+        from apps.accounts.services import AuthError
+
+        if isinstance(exc, AuthError):
+            code = exc.get_codes()
+        elif isinstance(exc, (exceptions.NotFound, Http404)):
             code = "not_found"
         elif isinstance(exc, (exceptions.PermissionDenied, DjangoPermissionDenied)):
             code = "permission_denied"

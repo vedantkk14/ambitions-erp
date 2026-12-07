@@ -1,9 +1,10 @@
+import { tokenStore } from "../../../shared/auth/tokenStore";
 /**
  * Mock procurement API. Every function mirrors a DRF endpoint; swap the bodies
  * for authenticated fetches (keep ApiError + Paginated shapes) when the backend lands.
  */
 import { ApiError, devFlags, matches, nowIso, order, paginate, respond, uid, type ListParams } from "./http";
-import { FX_RATES, items, mappings, ROLE_PERMISSIONS, suppliers, USERS } from "./seed";
+import { FX_RATES, items, mappings, suppliers, USERS } from "./seed";
 import { daysUntil } from "../lib/format";
 import type {
   AuditEntry, Item, Mapping, MappingPayload, Me, Paginated, Permission, ProcurementDashboard, Role,
@@ -13,18 +14,10 @@ import type {
 export { ApiError, isConflict, devFlags, type ListParams } from "./http";
 
 /* ---------- /me ---------- */
-const ROLE_KEY = "proc-dev-role";
-function currentRole(): Role {
-  try {
-    const r = localStorage.getItem(ROLE_KEY) as Role | null;
-    return r && r in USERS ? r : "admin";
-  } catch {
-    return "admin";
-  }
-}
 function me(): Me {
-  const role = currentRole();
-  return { ...USERS[role], permissions: ROLE_PERMISSIONS[role] };
+  const user = tokenStore.user();
+  return { id: user ? String(user.id) : "", name: user?.full_name ?? "",
+    role: user?.roles[0] ?? "", permissions: user?.permissions ?? [] };
 }
 const can = (p: Permission) => me().permissions.includes(p);
 /** Permission check for other mock APIs (inventory) — mirrors server-side gating. */
@@ -52,7 +45,7 @@ export const meApi = {
   get: () => respond(me),
   /** Dev-only role switcher. */
   setRole: (role: Role) => respond(() => {
-    try { localStorage.setItem(ROLE_KEY, role); } catch { /* storage disabled */ }
+    void role; // The authenticated identity cannot be replaced by a development role.
     return me();
   }),
   users: () => respond(() => Object.values(USERS)),

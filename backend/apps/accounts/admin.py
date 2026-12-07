@@ -6,5 +6,12 @@ from .models import User
 
 @admin.register(User)
 class CustomUserAdmin(UserAdmin):
-    fieldsets = (*UserAdmin.fieldsets, ("Contact", {"fields": ("phone",)}))
-    add_fieldsets = (*UserAdmin.add_fieldsets, ("Contact", {"fields": ("phone",)}))
+    ordering = ("email",)
+    list_display = ("email", "full_name", "is_active", "mfa_enabled")
+    search_fields = ("email", "full_name")
+    fieldsets = (
+        (None, {"fields": ("email", "password")}),
+        ("Contact", {"fields": ("full_name", "phone")}),
+        ("Django admin access", {"fields": ("is_active", "is_staff", "is_superuser")}),
+    )
+    add_fieldsets = ((None, {"fields": ("email", "full_name", "password1", "password2")}),)

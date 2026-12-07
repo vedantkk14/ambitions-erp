@@ -1,8 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { tokenStore } from "../../../shared/auth/tokenStore";
 import { productionApi } from ".";
 import { attainment, goodKg } from "../lib/production";
 
-// Mock auth reads localStorage; default role is admin (all permissions).
+beforeEach(() => tokenStore.set("test-token", {
+  id: 1, full_name: "Test administrator", email: "admin@example.com", roles: ["super_admin"],
+  permissions: ["production.machines", "production.cost"], mfa_enabled: true, must_change_password: false,
+}));
+afterEach(() => tokenStore.set(null));
 describe("production mock API", () => {
   it("keeps the header pill and the work-order list in step", async () => {
     const [floor, wos] = await Promise.all([productionApi.floor(), productionApi.workOrders({ tab: "inprogress" })]);

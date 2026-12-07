@@ -47,8 +47,8 @@ export type Permission = z.infer<typeof permissionSchema>;
 export const meSchema = z.object({
   id: z.string(),
   name: z.string(),
-  role: roleSchema,
-  permissions: z.array(permissionSchema),
+  role: z.string(),
+  permissions: z.array(z.string()),
   /** Supervisors: own line/shift — the production dashboard's default filters. */
   lineId: z.string().optional(),
   shift: z.enum(["day", "night"]).optional(),

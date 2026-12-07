@@ -18,7 +18,7 @@ export function MoneyInput({ value, onChange, currency, id, disabled, onBlur, ..
   useEffect(() => {
     // Sync external resets without clobbering what the user is typing.
     if (toMinor(Number(text) || 0) !== (value ?? 0)) setText(fmt(value));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [value]);
   return (
     <div className="proc-input proc-affix">

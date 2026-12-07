@@ -31,6 +31,7 @@ import {
 import { StatusBadge } from "../dashboard/ProductionOrders";
 import { currency, compactCurrency, shortDate } from "../../lib/formatters";
 import { navigation } from "./NavPill";
+import { useAuth } from "../../shared/auth/AuthProvider";
 export type WorkspaceAction =
   | "search"
   | "schedule"
@@ -75,6 +76,7 @@ export function WorkspaceDialogs({
   onOrder,
   onNavigate,
 }: Props) {
+  const { user: identity } = useAuth();
   return (
     <>
       <Modal
@@ -143,11 +145,11 @@ export function WorkspaceDialogs({
         {(action === "settings" || action === "profile") && (
           <div className="space-y-5">
             <div className="flex items-center gap-4 rounded-2xl bg-muted p-4">
-              <span className="avatar !h-12 !w-12">FA</span>
+              <span className="avatar !h-12 !w-12">{identity?.full_name.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase()}</span>
               <div>
-                <p className="font-medium">Faisal Ahmed</p>
+                <p className="font-medium">{identity?.full_name}</p>
                 <p className="text-xs text-muted-foreground">
-                  Administrator · Ambitions Metal Products LLC
+                  {identity?.email}
                 </p>
               </div>
             </div>

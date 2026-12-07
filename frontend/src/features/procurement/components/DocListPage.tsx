@@ -95,7 +95,7 @@ export function DocListPage<T extends { id: string }>(props: DocListPageProps<T>
 
   useEffect(() => {
     if ((params.get("q") ?? "") !== debounced) setParams({ q: debounced || null, page: null });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only react to the debounced value
+
   }, [debounced]);
 
   const base: ListParams = { ...extraParams, search: debounced || undefined, ...Object.fromEntries(Object.entries(filterValues).filter(([, v]) => v)) };

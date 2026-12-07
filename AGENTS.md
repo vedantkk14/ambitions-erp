@@ -25,8 +25,7 @@ Shared changes require a PR approved by all three developers.
 6. API paths: `/api/v1/<module>/...`. Keep DRF pagination `{count,next,previous,results}`
    and the `{error:{code,message,details}}` envelope from core/exceptions.py.
    Document every endpoint with drf-spectacular.
-7. Login/RBAC comes later. Use `get_current_user()` / `has_permission()` when added to core
-   in the next task; never hard-code auth. Do not implement those helpers in this scaffold.
+7. Use core's `get_current_user(request)`, `has_permission(user, code)` and `HasPermission`.
 8. Keep PRs small and merge daily. Branch names: `<module>/<short-desc>`.
 
 Backend: `cd backend`; activate .venv; run `ruff check .`, `ruff format --check .`,
@@ -34,3 +33,10 @@ Backend: `cd backend`; activate .venv; run `ruff check .`, `ruff format --check 
 `python manage.py spectacular --validate --fail-on-warn --file schema.yml`, and `pytest`.
 PostgreSQL is required via DATABASE_URL; do not add a SQLite fallback.
 Frontend: `cd frontend`; run `npm ci`, `npm run build`, and `npm test`.
+
+## Auth & permissions
+
+Declare permission codes in your app's `permissions.py`; run `sync_permissions` after changes.
+Use `has_permission` / `HasPermission`; protected business views must declare their permission.
+Never authorize by `is_superuser` or role name. Never log passwords, tokens, OTPs or MFA secrets.
+Access tokens stay in memory; refresh tokens stay in the HTTP-only auth cookie.

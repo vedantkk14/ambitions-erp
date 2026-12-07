@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { tokenStore } from "../shared/auth/tokenStore";
 import type { QuotationAction, QuotationStatus } from "../types/quotation";
 
 export type Role = "sales_executive" | "sales_manager" | "finance_manager" | "director";
@@ -19,7 +20,8 @@ export type Permission =
 export interface SessionUser {
   id: string;
   name: string;
-  role: Role;
+  role: string;
+  permissions?: string[];
 }
 
 /** Mock users until Django auth is connected. */
@@ -68,45 +70,16 @@ export const roles: Record<
   },
 };
 
-const STORAGE_KEY = "ambitions-dev-role";
-function storedRole(): Role {
-  try {
-    const value = localStorage.getItem(STORAGE_KEY);
-    if (value && value in roles) return value as Role;
-  } catch {
-    /* Storage may be disabled. */
-  }
-  return "director";
-}
-let currentRole = storedRole();
-const listeners = new Set<() => void>();
-export function setRole(role: Role) {
-  currentRole = role;
-  try {
-    localStorage.setItem(STORAGE_KEY, role);
-  } catch {
-    /* Keep the role for this session only. */
-  }
-  listeners.forEach((listener) => listener());
-}
-const sessions = Object.fromEntries(
-  (Object.keys(roles) as Role[]).map((role) => [
-    role,
-    { id: roles[role].userId, name: userName(roles[role].userId), role },
-  ]),
-) as Record<Role, SessionUser>;
+export function setRole(_role: Role) { /* Mock role selection cannot grant access. */ }
 export const can = (user: SessionUser, permission: Permission) =>
-  roles[user.role].permissions.includes(permission);
+  (user.permissions ?? []).includes(permission.replace(/^salesOrder\./, "sales_order."));
 
 export function useSession() {
-  const role = useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => currentRole,
-  );
-  const user = sessions[role];
+  const identity = useSyncExternalStore(tokenStore.subscribe, tokenStore.user);
+  const user: SessionUser = {
+    id: identity ? String(identity.id) : "", name: identity?.full_name ?? "",
+    role: identity?.roles[0] ?? "", permissions: identity?.permissions ?? [],
+  };
   return { user, can: (permission: Permission) => can(user, permission) };
 }
 

@@ -4,3 +4,4 @@ pytest-django~=4.14.0
 factory-boy~=3.3.3
 ruff~=0.17.6
 pre-commit~=4.7.0
+pip-audit~=2.9

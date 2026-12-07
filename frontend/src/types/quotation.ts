@@ -79,23 +79,23 @@ export const quotationLineSchema = z.object({
   section: z.enum(lineSections).nullable(),
   uom: z.string().trim().min(1, "Enter a unit."),
   qty: z
-    .number({ invalid_type_error: "Enter a quantity." })
+    .number({ error: "Enter a quantity." })
     .gt(0, "Quantity must be more than 0.")
     .refine(decimals(3), "Use up to 3 decimals."),
   unitPrice: z
-    .number({ invalid_type_error: "Enter a price." })
+    .number({ error: "Enter a price." })
     .min(0, "Price can't be negative.")
     .refine(decimals(2), "Use up to 2 decimals."),
   discountPct: z
-    .number({ invalid_type_error: "Enter a discount." })
+    .number({ error: "Enter a discount." })
     .min(0, "Use 0–100%.")
     .max(100, "Use 0–100%."),
   vatPct: z
-    .number({ invalid_type_error: "Enter VAT." })
+    .number({ error: "Enter VAT." })
     .min(0, "Use 0–100%.")
     .max(100, "Use 0–100%."),
   unitCost: z
-    .number({ invalid_type_error: "Enter a cost." })
+    .number({ error: "Enter a cost." })
     .min(0, "Cost can't be negative."),
 });
 export type QuotationLine = z.infer<typeof quotationLineSchema>;
@@ -117,7 +117,7 @@ export const quotationFieldsSchema = z.object({
   validUntil: dateString,
   currency: currencySchema,
   exchangeRate: z
-    .number({ invalid_type_error: "Enter an exchange rate." })
+    .number({ error: "Enter an exchange rate." })
     .gt(0, "Exchange rate must be more than 0."),
   priceBasis: z.enum(priceBases),
   paymentTerms: z.string().trim(),

@@ -2,6 +2,8 @@ import { Bell, Search, ChevronDown, Plus } from "lucide-react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { ModuleNavigation } from "./ModuleNavigation";
 import { Button } from "../ui/button";
+import { useAuth } from "../../shared/auth/AuthProvider";
+import { toast } from "../ui/toast";
 export function TopNav({
   active,
   onChange,
@@ -21,6 +23,8 @@ export function TopNav({
   onSettings: () => void;
   onHelp: () => void;
 }) {
+  const { user, logout } = useAuth();
+  const initials = user?.full_name.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase() || "A";
   return (
     <header className="top-nav">
       <a
@@ -58,9 +62,9 @@ export function TopNav({
         <DropdownMenu.Root>
           <DropdownMenu.Trigger
             className="avatar-button"
-            aria-label="Open Faisal’s account menu"
+            aria-label="Open your account menu"
           >
-            <span className="avatar">FA</span>
+            <span className="avatar">{initials}</span>
             <ChevronDown className="hidden 2xl:block" size={12} />
           </DropdownMenu.Trigger>
           <DropdownMenu.Portal>
@@ -70,10 +74,11 @@ export function TopNav({
               className="dropdown-content"
             >
               <div className="px-3 py-2">
-                <p className="text-sm font-semibold">Faisal Ahmed</p>
+                <p className="text-sm font-semibold">{user?.full_name}</p>
                 <p className="text-xs text-muted-foreground">
-                  Workspace administrator
+                  {user?.email}
                 </p>
+                <p className="text-xs text-muted-foreground">{user?.roles.join(", ").replace(/_/g, " ")}</p>
               </div>
               <DropdownMenu.Separator className="my-1 h-px bg-border" />
               <DropdownMenu.Item onSelect={onProfile} className="dropdown-item">
@@ -85,8 +90,11 @@ export function TopNav({
               <DropdownMenu.Item onSelect={onHelp} className="dropdown-item">
                 Help & shortcuts
               </DropdownMenu.Item>
-              <DropdownMenu.Item asChild className="dropdown-item">
-                <a href="#login">Sign in or create an account</a>
+              <DropdownMenu.Item onSelect={() => onChange("account/security")} className="dropdown-item">
+                Security
+              </DropdownMenu.Item>
+              <DropdownMenu.Item onSelect={() => { void logout().catch(() => toast({ title: "Unable to sign out", description: "Please try again to revoke your session.", tone: "error" })); }} className="dropdown-item">
+                Sign out
               </DropdownMenu.Item>
             </DropdownMenu.Content>
           </DropdownMenu.Portal>

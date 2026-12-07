@@ -10,7 +10,7 @@ def test_accounts_is_installed():
 @pytest.mark.django_db
 def test_custom_user_persists_phone_and_password():
     user = get_user_model().objects.create_user(
-        username="test-user", password="test-only-password", phone="+971501234567"
+        email="test@example.com", password="test-only-password", phone="+971501234567"
     )
     user.refresh_from_db()
     assert user._meta.label == "accounts.User"

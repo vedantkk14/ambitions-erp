@@ -1,6 +1,6 @@
 /** RFC 4180-ish CSV parser: quoted fields, escaped quotes, CRLF/LF, BOM. Returns header-keyed rows. */
 export function parseCsv(text: string): { headers: string[]; rows: Record<string, string>[] } {
-  const src = text.replace(/^﻿/, "");
+  const src = text.replace(/^\uFEFF/, "");
   const out: string[][] = [];
   let row: string[] = [];
   let field = "";

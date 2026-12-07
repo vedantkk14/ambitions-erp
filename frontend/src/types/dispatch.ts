@@ -64,7 +64,7 @@ export const dispatchSchema = z.object({
 export type Dispatch = z.infer<typeof dispatchSchema>;
 
 const qty3 = z
-  .number({ invalid_type_error: "Enter a quantity." })
+  .number({ error: "Enter a quantity." })
   .min(0, "Can't be negative.")
   .refine((v) => Math.abs(v * 1000 - Math.round(v * 1000)) < 1e-6, "Use up to 3 decimals.");
 
@@ -79,7 +79,7 @@ export const dispatchFormSchema = z.object({
     z.object({
       soLineId: z.string(),
       qty: qty3,
-      bundles: z.number({ invalid_type_error: "Enter bundles, or 0." }).int("Whole bundles only.").min(0),
+      bundles: z.number({ error: "Enter bundles, or 0." }).int("Whole bundles only.").min(0),
       batchNo: z.string().trim(),
     }),
   ),

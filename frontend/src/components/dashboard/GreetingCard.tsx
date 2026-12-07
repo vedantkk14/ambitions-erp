@@ -4,6 +4,7 @@ import { useClock } from "../../hooks/use-clock";
 import { Button } from "../ui/button";
 import { CardSkeleton, DataState } from "../ui/async-state";
 import { OperationsTimeline } from "./OperationsTimeline";
+import { useAuth } from "../../shared/auth/AuthProvider";
 export function GreetingCard({
   onSchedule,
   onPipeline,
@@ -15,6 +16,7 @@ export function GreetingCard({
 }) {
   const { data, isPending, isError, refetch } = useDashboardSummary();
   const clock = useClock();
+  const { user } = useAuth();
   if (isPending) return <CardSkeleton className="greeting-card" />;
   if (isError || !data)
     return (
@@ -31,7 +33,7 @@ export function GreetingCard({
         <div>
           <p className="eyebrow text-accent">{clock.date}</p>
           <h2 id="greeting-title" className="greeting-title">
-            {clock.greeting}, {data.user}
+            {clock.greeting}, {user?.full_name.split(" ")[0]}
             <span className="text-accent">.</span>
           </h2>
         </div>

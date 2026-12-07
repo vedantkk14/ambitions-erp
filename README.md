@@ -3,7 +3,7 @@
 API-first ERP for Ambitions Metal Products LLC, a security fencing manufacturer in Dubai.
 The monorepo contains the existing React frontend and a Django 5.2 LTS / Django REST Framework
 backend using PostgreSQL. A React Native client is planned. Business rules belong in the backend;
-the current frontend still uses its original demo data until API integration is implemented.
+authentication is connected to the backend; business modules still use demo data until their APIs are implemented.
 
 ## Repository layout
 
@@ -29,9 +29,7 @@ frontend/          # existing React/Vite app, moved without source changes
 AGENTS.md          # module ownership and team coding rules
 ```
 
-Each business app has empty models, admin, serializers and views, URL configuration, services,
-selectors, migrations, and installation smoke tests. Only the accounts user model is concrete.
-No business API endpoints have been added.
+Business modules retain their scaffolds. Accounts implements email login, mandatory MFA, data-driven RBAC, device sessions, invitations and password recovery. Core provides immutable security audit records and shared permission helpers. No business transaction APIs have been added.
 
 ## Frontend
 
@@ -46,7 +44,7 @@ npm run dev
 Open the URL printed by Vite (normally `http://localhost:5173`). Check with `npm run check`,
 `npm test`, and `npm run build`. Build output is now `frontend/dist/`; the existing hosting
 metadata points to that directory. In PowerShell, use `npm.cmd` if script execution is disabled.
-The frontend is not connected to the new API yet.
+The frontend uses the real authentication API through Vite's `/api` proxy to `127.0.0.1:8000`. Dashboard and business data remain mocked.
 
 ## Backend local setup (without Docker)
 
@@ -96,12 +94,20 @@ Set `DJANGO_SECRET_KEY` in `backend/.env` to a unique random value. Generate one
 python -c "import secrets; print(secrets.token_urlsafe(50))"
 ```
 
-Adjust `DATABASE_URL` if your credentials or port differ, then run from `backend/`:
+Generate independent `DJANGO_SECRET_KEY` and `JWT_SIGNING_KEY` values with the command above.
+Generate `MFA_ENCRYPTION_KEY` with:
+
+```sh
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+Set these values in `backend/.env`, and adjust `DATABASE_URL`. Then run from `backend/`:
 
 ```sh
 python manage.py check
 python manage.py migrate
-python manage.py createsuperuser
+python manage.py createcachetable
+python manage.py create_super_admin --email you@your-company.com --full-name "Your Name"
 python manage.py runserver
 ```
 
@@ -118,6 +124,20 @@ option; a value in `.env` alone does not change an entry point's already selecte
 Production requires a secret, PostgreSQL URL and explicit `ALLOWED_HOSTS`, enables HTTPS redirects,
 HSTS and secure cookies, and must be served over HTTPS. Gunicorn is in `requirements/prod.txt`.
 
+## Authentication and security
+
+Visit `http://localhost:5173/login` after starting both servers. There is no public sign-up and no default administrator or sample credentials. `create_super_admin` prompts twice for a password, validates it, assigns the system role and records the assignment. Ordinary Django `createsuperuser` does not assign ERP permissions.
+
+The first sign-in requires an authenticator app. Scan the QR, confirm the code, save the ten one-time backup codes and continue to the dashboard. Subsequent logins accept a TOTP or backup code. Access tokens live only in browser memory; rotating refresh tokens live in an HTTP-only, SameSite=Strict cookie scoped to `/api/v1/auth/`. Refresh/logout require CSRF. Open **Security** in the avatar menu to change your password, replace backup codes or revoke sessions. Five failed attempts lock an email identity for fifteen minutes; sessions expire after thirty idle minutes. Logout synchronizes across tabs.
+
+Development defaults to console email for reset links and invitations. Keep `MFA_REQUIRED_FOR_SUPER_ADMIN=true`; disabling it is permitted only with development settings. HTTP localhost uses `AUTH_COOKIE_SECURE=false`; production forces secure cookies and refuses disabled MFA. Protect the encryption key and signing key separately from Django's secret. Rotating the encryption key requires a device re-enrollment plan.
+
+Production must serve the frontend and `/api` on the same origin (reverse proxy), preserve the original Origin/Host, use HTTPS and route public frontend paths back to `index.html`. Configure `FRONTEND_URL`, `CSRF_TRUSTED_ORIGINS`, SMTP and allowed hosts explicitly. The admin site is disabled unless `ENABLE_DJANGO_ADMIN=true`. Trust forwarded IPs only behind a controlled proxy with the correct `TRUSTED_PROXY_COUNT`. Run `python manage.py createcachetable` before serving requests; this database cache is shared across workers. Schedule `python manage.py flushexpiredtokens` daily for token cleanup.
+
+Migration `accounts/0002` replaces username login with unique, case-insensitive email login. Back up existing databases and resolve blank/duplicate emails before migrating. Disposable local scaffold databases may need a reset or `migrate accounts zero` before recreating users; do not run either on a populated database without a reviewed recovery plan. Existing Django admin users need an ERP role assignment to use ERP APIs.
+
+Declare permission codes in each app's `permissions.py`; `post_migrate` and `python manage.py sync_permissions` synchronize them. The Super Admin system role receives all active permissions. Future roles are database records with permission links and a `requires_mfa` policy. Never authorize by role name. Shared changes still require all three developers' PR approval.
+
 ## Backend checks
 
 With the backend virtual environment active and PostgreSQL running, from `backend/`:
@@ -129,6 +149,7 @@ python manage.py check
 python manage.py makemigrations --check --dry-run
 python manage.py spectacular --validate --fail-on-warn --file schema.yml
 pytest
+pip-audit
 ```
 
 The migration command above only checks drift. When adding models, generate migrations only for
@@ -157,13 +178,13 @@ Cross-module writes go through public service functions; shared reads go through
 API routes use `/api/v1/<module>/...`, DRF's `{count, next, previous, results}` pagination,
 and `{"error": {"code": "...", "message": "...", "details": null}}` error envelopes.
 Validation errors put field errors in `details`. All API endpoints need drf-spectacular documentation.
-Permissions are temporarily `AllowAny`; login/RBAC and the shared permission helpers come later.
+API access defaults to authenticated users. Public auth endpoints and health explicitly allow anonymous access. Use `HasPermission` with a declared permission for business endpoints; missing declarations deny access. Authorization never depends on Django superuser flags or role names.
 
 ## Planned
 
-- Full BaseModel (`created_by`, `updated_by`, `is_active`, `version`) and user/permission helpers.
+- Full business BaseModel (`created_by`, `updated_by`, `is_active`, `version`).
 - Module business models, service functions and API endpoints, followed by frontend integration.
 - Docker and deployment configuration (the CI PostgreSQL container is only a test service).
 - Celery + Redis for background work.
 - WeasyPrint for documents.
-- JWT authentication and RBAC.
+- SMTP delivery, Redis cache, CAPTCHA, SSO and additional roles.
