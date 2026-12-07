@@ -1,0 +1,14 @@
+# Replace these placeholder handles with real GitHub users before enabling owner review.
+# Shared paths require approval from all three developers (configure the PR policy separately).
+* @SALES_DEV @SHRI @PROD_DEV
+/backend/apps/sales/ @SALES_DEV
+/backend/apps/catalog/ @SHRI
+/backend/apps/inventory/ @SHRI
+/backend/apps/purchase/ @SHRI
+/backend/apps/production/ @PROD_DEV
+/backend/apps/accounts/ @PROD_DEV
+/backend/config/ @SALES_DEV @SHRI @PROD_DEV
+/backend/apps/core/ @SALES_DEV @SHRI @PROD_DEV
+/backend/requirements/ @SALES_DEV @SHRI @PROD_DEV
+/.github/ @SALES_DEV @SHRI @PROD_DEV
+/AGENTS.md @SALES_DEV @SHRI @PROD_DEV

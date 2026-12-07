@@ -1,0 +1,10 @@
+Ambitions Metal Products LLC
+
+{{ subject }}
+
+{{ message }}
+{% if link %}
+{{ link }}
+{% endif %}
+
+If you did not request this, contact your workspace administrator.

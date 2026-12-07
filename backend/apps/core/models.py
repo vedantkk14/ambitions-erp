@@ -1,0 +1,138 @@
+"""Shared abstract models."""
+
+from django.conf import settings
+from django.db import models
+
+
+class TimeStampedModel(models.Model):
+    """Creation and modification timestamps for concrete models."""
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        abstract = True
+
+
+class BaseQuerySet(models.QuerySet):
+    def active(self):
+        return self.filter(is_active=True)
+
+    def inactive(self):
+        return self.filter(is_active=False)
+
+
+class BaseModel(TimeStampedModel):
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+        editable=False,
+    )
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+        editable=False,
+    )
+    is_active = models.BooleanField(default=True, db_index=True)
+    version = models.PositiveIntegerField(default=1, editable=False)
+    objects = BaseQuerySet.as_manager()
+
+    class Meta:
+        abstract = True
+
+    def save(self, *args, user=None, **kwargs):
+        inserting = self._state.adding
+        if kwargs.get("update_fields") is not None and not kwargs["update_fields"]:
+            return
+        self.version = 1 if inserting else self.version + 1
+        if user is not None:
+            if inserting:
+                self.created_by = user
+            self.updated_by = user
+        if kwargs.get("update_fields") is not None:
+            fields = set(kwargs["update_fields"]) | {"version", "updated_at"}
+            if user is not None:
+                fields.add("updated_by")
+            kwargs["update_fields"] = fields
+        return super().save(*args, **kwargs)
+
+
+class DocumentSequence(models.Model):
+    prefix = models.CharField(max_length=10)
+    year = models.PositiveSmallIntegerField()
+    last_number = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["prefix", "year"], name="core_sequence_prefix_year")
+        ]
+
+    def __str__(self):
+        return f"{self.prefix}-{self.year}: {self.last_number}"
+
+
+class AppendOnlyQuerySet(models.QuerySet):
+    def update(self, **kwargs):
+        raise TypeError("Audit records are append-only.")
+
+    def delete(self):
+        raise TypeError("Audit records are append-only.")
+
+    def bulk_update(self, objs, fields, batch_size=None):
+        raise TypeError("Audit records are append-only.")
+
+    def bulk_create(self, objs, *args, **kwargs):
+        if kwargs.get("update_conflicts"):
+            raise TypeError("Audit records are append-only.")
+        return super().bulk_create(objs, *args, **kwargs)
+
+
+class AuditLog(models.Model):
+    class Action(models.TextChoices):
+        LOGIN_SUCCESS = "login_success"
+        LOGIN_FAILED = "login_failed"
+        ACCOUNT_LOCKED = "account_locked"
+        LOGOUT = "logout"
+        LOGOUT_ALL = "logout_all"
+        TOKEN_REUSE = "token_reuse_detected"
+        MFA_ENABLED = "mfa_enabled"
+        MFA_DISABLED = "mfa_disabled"
+        MFA_FAILED = "mfa_failed"
+        BACKUP_REGENERATED = "backup_codes_regenerated"
+        PASSWORD_CHANGED = "password_changed"
+        RESET_REQUESTED = "password_reset_requested"
+        RESET_COMPLETED = "password_reset_completed"
+        USER_INVITED = "user_invited"
+        INVITE_ACCEPTED = "invite_accepted"
+        ROLE_ASSIGNED = "role_assigned"
+        ROLE_REMOVED = "role_removed"
+        SESSION_REVOKED = "session_revoked"
+
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT)
+    action = models.CharField(max_length=40, choices=Action.choices)
+    target_type = models.CharField(max_length=80, blank=True)
+    target_id = models.CharField(max_length=100, blank=True)
+    ip = models.GenericIPAddressField(null=True)
+    user_agent = models.CharField(max_length=512, blank=True)
+    metadata = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+    objects = AppendOnlyQuerySet.as_manager()
+
+    def __str__(self):
+        return f"{self._meta.label} {self.pk}"
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding or kwargs.get("force_update") or kwargs.get("update_fields"):
+            raise TypeError("Audit records are append-only.")
+        # A newly constructed object with an existing PK must never become an UPDATE.
+        kwargs["force_insert"] = True
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise TypeError("Audit records are append-only.")

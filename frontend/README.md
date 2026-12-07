@@ -1,0 +1,58 @@
+# Ambitions ERP
+
+A responsive manufacturing workspace for Ambitions Metal Products LLC. Built with React 18, TypeScript, Vite, Tailwind CSS, shadcn-style Radix primitives, Recharts, TanStack Query/Table, Zod, GSAP, and locally bundled Inter fonts.
+
+## Run locally
+
+Requires Node.js 20.19+ or 22.12+ and npm.
+
+```sh
+npm install
+npm run dev
+```
+
+Open the Local URL printed by Vite. On Windows PowerShell with script execution disabled, use `npm.cmd` instead of `npm`.
+
+```sh
+npm run check
+npm run lint
+npm test
+npm run build
+npm run preview
+```
+
+## Data architecture
+
+- `src/api/mock-data.ts` contains typed demo data. Only API functions import it.
+- `src/api/index.ts` exposes Promise-based API methods and validates responses with Zod. Responses use `{ data, meta: { updated_at, source } }` envelopes.
+- `src/hooks/use-dashboard.ts` owns TanStack Query queries, mutations, cache invalidation, and loading/error state.
+- `src/types/index.ts` holds Zod schemas and inferred, platform-independent TypeScript types for future shared-package reuse.
+- `src/lib/` contains number/date formatting, export, and animation utilities.
+- `src/components/` contains UI primitives, layout, and dashboard cards.
+
+To connect Django REST, replace each function in `src/api/index.ts` with an authenticated request to the corresponding endpoint (for example `/api/dashboard/summary/`, `/api/dashboard/cash-flow/`, `/api/production/orders/`). Parse the server response with the existing schemas and retain the response envelope; map DRF pagination or serializer fields in this API layer. Change the `source` type in `ApiResponse` for live data. Leave hooks and components unchanged. Keep authentication and CSRF handling in the API layer. Do not put secrets in frontend environment variables.
+
+## Included behavior
+
+- Desktop navigation with GSAP clipped two-layer pill; arrow keys, Home/End navigation, resize recalculation, and reduced motion support.
+- Mobile bottom navigation, More sheet, quick-add button, stacked order cards, scrollable timeline, and compact 2×2 KPIs.
+- Cash-flow chart, yearly revenue/cost and units/target chart toggle, and funnel.
+- Production-order search, status filter, details, schedule, global search (Ctrl/Cmd+K), notifications, payment history, and validated demo order creation.
+- Module overview pages for Sales, Manufacturing, Stock, Accounting, HR, and Reporting; searchable tables and CSV export.
+- Full dark theme persisted with guarded localStorage access. Mobile appearance settings are available from the avatar menu.
+- Loading skeletons, retryable error states, empty states, accessible Radix dialogs, dropdowns, tooltips, tabs, focus rings, and a skip link.
+
+Login, MFA, session restoration, recovery and account security use the Django backend. Dashboard and business module data remain mocked; payment processing and external notifications are not implemented. New orders last until page reload. The timeline and live clock use Asia/Dubai because the business is in the UAE. All other business data is intentionally fixed sample content.
+
+## Responsive verification
+
+Target widths: 375, 768, 1024, 1440, and 1920 pixels. Desktop uses a 12-column layout; tablet uses six columns; mobile uses one column with a two-column KPI grid. The production table becomes cards below 768 pixels. Safe-area insets are included in bottom navigation spacing.
+
+Browser checks cover all five widths without page overflow, annual chart switching, order search and status filtering, order details, schedule and payments, validated order creation and cache refresh, global keyboard search, module navigation, dark-theme persistence, and mobile sheets. An axe WCAG 2/2.1 AA scan is used for light and dark desktop themes. Automated checks supplement visual inspection; they do not replace a full accessibility audit.
+# ambitions-erp
+
+
+
+## Authentication
+
+Start Django on `127.0.0.1:8000` alongside Vite. Vite proxies `/api` on the frontend origin. Configure the backend and create your administrator using the root README. Open `/login`; public sign-up and demo login have been removed. All workspace routes require authentication. The avatar shows the authenticated identity and links to account security and sign out. Production needs the same-origin `/api` reverse proxy and SPA path fallback. Do not put tokens or secrets in Vite environment variables.
