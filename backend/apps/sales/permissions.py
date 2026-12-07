@@ -16,3 +16,11 @@ PERMISSIONS = [
         ("sales_order.release_credit_hold", "Release credit holds"),
     ]
 ]
+
+PERMISSIONS += [
+    (f"sales.{model}.{action}", f"{action.title()} {model}")
+    for model in ["enquirystatus", "enquirysector", "scopeofwork", "jobtype"]
+    for action in ("view", "add", "change", "delete")
+]
+
+PERMISSIONS += [("quotation.view", "View quotations")]

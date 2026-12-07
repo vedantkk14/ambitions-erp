@@ -10,7 +10,7 @@ import "./auth.css";
 export function publicAuthPath() {
   const path = window.location.pathname.replace(/\/$/, "");
   if (/^\/(login(?:\/mfa(?:-setup)?)?|forgot-password|reset-password|accept-invite)$/.test(path)) return path;
-  return /^#(?:login|signup)$/.test(window.location.hash) ? "/login" : null;
+  return /^#login$/.test(window.location.hash) ? "/login" : null;
 }
 const logo = new URL("../../logos/ambitions-logo.png", import.meta.url).href;
 const loginSchema = z.object({ email: z.string().trim().email("Enter a valid email address."), password: z.string().min(1, "Enter your password.") });

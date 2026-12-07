@@ -33,16 +33,8 @@ import { customers, exchangeRates, items, termsTemplates } from "./salesMasterDa
 // Replace these functions with authenticated requests; keep the response shapes.
 
 export const PAGE_SIZE = 20;
-export class ApiError extends Error {
-  constructor(
-    public status: number,
-    message: string,
-    public code = "error",
-    public details?: unknown,
-  ) {
-    super(message);
-  }
-}
+import { ApiError } from "./http";
+export { ApiError };
 const delay = (ms = 300) => new Promise((resolve) => setTimeout(resolve, ms));
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 let sequence = 0;
@@ -120,6 +112,7 @@ function buildSeed(seed: Seed, index: number, revision: number, today: string): 
       specification: item.specification,
       section: seed.install ? (install ? "Installation" : "Supply") : null,
       uom: item.uom,
+      uomId: item.salesUomId ?? null,
       qty,
       unitPrice: fromAed(item.unitPrice, rate),
       discountPct: seed.revised && revision === 0 ? Math.max(0, discount - 4) : discount,
@@ -141,6 +134,10 @@ function buildSeed(seed: Seed, index: number, revision: number, today: string): 
     contactId: customer.contacts[0]?.id ?? null,
     projectName: seed.project,
     siteLocation: seed.site,
+    // Demo classification, cycling through the seeded masters.
+    sectorId: 1 + (index % 9),
+    jobTypeId: 1 + ((index * 2) % 9),
+    scopeOfWorkId: 1 + (index % 5),
     enquiryRef: index % 3 === 0 ? `EN-${1060 + index}` : "",
     salespersonId: seed.sp,
     salespersonName: personName(seed.sp),

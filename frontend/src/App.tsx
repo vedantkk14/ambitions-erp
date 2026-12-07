@@ -16,12 +16,9 @@ import type { Module, ProductionOrder } from "./types";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { findNavigationPage } from "./components/layout/navigation";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
-import { ItemTypesPage } from "./pages/ItemTypesPage";
-import { initialItemTypes } from "./types/item-type";
-import { initialMaterialTypes, type MasterType } from "./types/material-type";
-import { MasterTypesPage } from "./pages/MasterTypesPage";
-import { initialStorageConditions } from "./types/storage-condition";
-import { initialUnits } from "./types/unit-of-measurement";
+import { MasterLookupPage } from "./pages/MasterLookupPage";
+import { ItemsPage } from "./pages/ItemsPage";
+import { masterRegistry, isMasterKey, type MasterKey } from "./masters/registry";
 import { ProcurementRouter } from "./features/procurement/ProcurementRouter";
 import { InventoryRouter } from "./features/inventory/InventoryRouter";
 import { ProductionDashboard } from "./features/production/ProductionDashboard";
@@ -43,6 +40,8 @@ function getRoute(): string {
     if (window.location.pathname === "/account/security" && !window.location.hash) return "account/security";
     const route = readHash().path;
     if (route === "account/security") return route;
+    if (route === "masters/units") return "masters/uoms";
+    if (route.startsWith("masters/") && isMasterKey(route.slice(8))) return route;
     if (route === "procurement") return "procurement/dashboard";
     if (route === "inventory") return "inventory/overview";
     if (route === "production") return "production/dashboard";
@@ -71,11 +70,6 @@ function Workspace() {
   const [active, setActive] = useState<string>(getRoute);
   const [action, setAction] = useState<WorkspaceAction>(null);
   const [order, setOrder] = useState<ProductionOrder | null>(null);
-  const [itemTypes, setItemTypes] = useState<MasterType[]>(initialItemTypes);
-  const [materialTypes, setMaterialTypes] = useState<MasterType[]>(initialMaterialTypes);
-  const [storageConditions, setStorageConditions] = useState<MasterType[]>(initialStorageConditions);
-  const [units, setUnits] = useState<MasterType[]>(initialUnits);
-  const itemTypeDirty = useRef(false);
   const activeRoute = useRef(active);
   activeRoute.current = active;
   useEffect(() => {
@@ -83,10 +77,6 @@ function Workspace() {
     try { localStorage.removeItem("ambitions-theme"); } catch { /* Storage may be disabled. */ }
   }, []);
   const navigate = useCallback((module: string) => {
-    if (itemTypeDirty.current && module !== activeRoute.current) {
-      if (!window.confirm("Discard unsaved changes to this record?")) return;
-      itemTypeDirty.current = false;
-    }
     if (!confirmLeave()) return;
     setActive(module);
     window.location.hash = module;
@@ -97,13 +87,6 @@ function Workspace() {
     const hash = () => {
       if (!guardHashChange()) return;
       const nextRoute = getRoute();
-      if (itemTypeDirty.current && nextRoute !== activeRoute.current) {
-        if (!window.confirm("Discard unsaved changes to this record?")) {
-          history.replaceState(null, "", `#${activeRoute.current}`);
-          return;
-        }
-        itemTypeDirty.current = false;
-      }
       setActive(nextRoute);
     };
     const keyboard = (event: KeyboardEvent) => {
@@ -138,21 +121,17 @@ function Workspace() {
         onHelp={() => setAction("help")}
       />
       <main id="main-content" className="main-content" tabIndex={-1}>
-        {!["masters/item-types", "masters/material-types", "masters/storage-conditions", "masters/units"].includes(active) && <PageHeader active={findNavigationPage(active)?.label ?? active} group={findNavigationPage(active)?.group} onSchedule={() => setAction("schedule")} />}
+        <PageHeader active={findNavigationPage(active)?.label ?? active} group={findNavigationPage(active)?.group} onSchedule={() => setAction("schedule")} />
         {active === "Dashboard" ? (
           <DashboardPage
             onAction={setAction}
             onOrder={selectOrder}
             onNavigate={navigate}
           />
-        ) : active === "masters/item-types" ? (
-          <RequirePermission perm="masters.edit"><ItemTypesPage records={itemTypes} onChange={setItemTypes} onDirtyChange={(value) => { itemTypeDirty.current = value; }} /></RequirePermission>
-        ) : active === "masters/material-types" ? (
-          <RequirePermission perm="masters.edit"><MasterTypesPage key="material" kind="material" records={materialTypes} onChange={setMaterialTypes} onDirtyChange={(value) => { itemTypeDirty.current = value; }} /></RequirePermission>
-        ) : active === "masters/storage-conditions" ? (
-          <RequirePermission perm="masters.edit"><MasterTypesPage key="storage" kind="storage" records={storageConditions} onChange={setStorageConditions} onDirtyChange={(value) => { itemTypeDirty.current = value; }} /></RequirePermission>
-        ) : active === "masters/units" ? (
-          <RequirePermission perm="masters.edit"><MasterTypesPage key="unit" kind="unit" records={units} onChange={setUnits} onDirtyChange={(value) => { itemTypeDirty.current = value; }} /></RequirePermission>
+        ) : active === "masters/items" ? (
+          <RequirePermission perm="catalog.item.view"><ItemsPage /></RequirePermission>
+        ) : active.startsWith("masters/") && isMasterKey(active.slice(8)) ? (
+          <RequirePermission perm={masterPermission(active.slice(8) as MasterKey)}><MasterLookupPage key={active} masterKey={active.slice(8) as MasterKey} /></RequirePermission>
         ) : active === "account/security" ? (
           <SecurityPage />
         ) : legacyModules.includes(active as Module) ? (
@@ -190,4 +169,9 @@ function Workspace() {
       />
     </TooltipProvider>
   );
+}
+
+function masterPermission(key: MasterKey): string {
+  const model = { "item-types": "itemtype", "material-types": "materialtype", "storage-conditions": "storagecondition", uoms: "unitofmeasure", "enquiry-statuses": "enquirystatus", "enquiry-sectors": "enquirysector", "scopes-of-work": "scopeofwork", "job-types": "jobtype" }[key];
+  return `${masterRegistry[key].module}.${model}.view`;
 }

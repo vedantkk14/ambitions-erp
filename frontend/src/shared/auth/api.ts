@@ -8,7 +8,7 @@ export interface AuthResult {
   backup_codes?: string[];
 }
 export class ApiError extends Error {
-  constructor(public status: number, message: string, public code = "error", public details?: Record<string, string[]>) {
+  constructor(public status: number, message: string, public code = "error", public details?: unknown) {
     super(message);
   }
 }
@@ -43,18 +43,31 @@ function csrf() {
 }
 async function decode<T>(response: Response): Promise<T> {
   if (response.status === 204) return undefined as T;
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new ApiError(response.status, data.error?.message ?? "Unable to complete this request.", data.error?.code, data.error?.details);
+  const data = await response.json().catch(() => undefined);
+  if (!response.ok) {
+    const fallback = response.status === 404 ? "The requested resource could not be found."
+      : response.status >= 500 ? "The service is temporarily unavailable. Please try again."
+      : "Unable to complete this request.";
+    throw new ApiError(response.status, data?.error?.message ?? fallback, data?.error?.code, data?.error?.details);
+  }
+  if (data === undefined) throw new ApiError(502, "Received an invalid response from the server. Please try again.", "invalid_response");
   return data as T;
 }
-async function raw<T>(path: string, body?: unknown, method = body === undefined ? "GET" : "POST", authenticated = true) {
+async function raw<T>(path: string, body?: unknown, method = body === undefined ? "GET" : "POST", authenticated = true, signal?: AbortSignal) {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (method !== "GET") headers["X-CSRFToken"] = csrf();
   if (authenticated && tokenStore.get()) headers.Authorization = `Bearer ${tokenStore.get()}`;
-  return decode<T>(await fetch(`${API}${path}`, {
-    method, credentials: "include", cache: "no-store", headers,
-    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-  }));
+  let response: Response;
+  try {
+    response = await fetch(`${path.startsWith("/api/v1/") ? "" : API}${path}`, {
+      method, credentials: "include", cache: "no-store", headers, signal,
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    });
+  } catch (error) {
+    if (signal?.aborted || (error instanceof Error && error.name === "AbortError")) throw error;
+    throw new ApiError(0, "Can't reach the server. Check your connection and try again.", "network_error");
+  }
+  return decode<T>(response);
 }
 export async function refresh(): Promise<AuthResult> {
   if (!refreshFlight) {
@@ -70,8 +83,8 @@ export async function refresh(): Promise<AuthResult> {
   }
   return refreshFlight;
 }
-export async function authApi<T>(path: string, body?: unknown, method?: string, retry = true): Promise<T> {
-  try { return await raw<T>(path, body, method); }
+export async function authApi<T>(path: string, body?: unknown, method?: string, retry = true, signal?: AbortSignal): Promise<T> {
+  try { return await raw<T>(path, body, method, true, signal); }
   catch (error) {
     if (error instanceof ApiError && error.status === 401 && !retry) {
       tokenStore.set(null); loginRedirect(); throw error;
@@ -79,7 +92,7 @@ export async function authApi<T>(path: string, body?: unknown, method?: string, 
     if (error instanceof ApiError && error.status === 401 && retry) {
       try { await refresh(); }
       catch { tokenStore.set(null); loginRedirect(); throw error; }
-      return authApi<T>(path, body, method, false);
+      return authApi<T>(path, body, method, false, signal);
     }
     throw error;
   }
@@ -89,4 +102,10 @@ export async function signOut() {
   // A failed request must not pretend the server-side cookie/session was revoked.
   await raw<void>("logout/", {}, "POST", false);
   tokenStore.set(null);
+}
+
+
+export function apiRequest<T>(path: string, body?: unknown, method?: string, signal?: AbortSignal): Promise<T> {
+  if (!path.startsWith("/api/v1/")) throw new Error("Expected an API v1 path.");
+  return authApi<T>(path, body, method, true, signal);
 }

@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as api from "../api/salesOrders";
-import { getLatestQuotationRevision } from "../api/quotations";
+import { getLatestQuotationRevision } from "../api/quotationsClient";
 import { getAvailability } from "../api/inventoryMock";
 import type { SalesOrderListParams } from "../types/salesOrder";
 

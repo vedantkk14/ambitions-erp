@@ -49,3 +49,21 @@ never hard-delete business records: activate/deactivate them instead.
 Do not use `queryset.update()` on BaseModel rows without bumping `version` with `F("version") + 1`.
 Allocate document references only through `core.services.next_number`, inside the document's transaction.
 Each app owns its idempotent `seed.py`; use `seed_dev --list` or `--only core,production`.
+
+
+## Masters (TODO: team review)
+
+Lookup/master tables (item types, UOMs, enquiry statuses, ...) subclass `core.models.LookupBase`
+and are exposed with `core.viewsets.make_lookup_viewset` under `/api/v1/<module>/masters/<key>/`.
+Add a new master by writing a model, a serializer and one registered viewset; do not copy code.
+
+- Every FK to a master uses `on_delete=models.PROTECT`. Never CASCADE or SET_NULL.
+- Write masters only through `core.services` (create/update/set_lookup_active/set_default/reorder/delete);
+  other apps read them through `<app>/selectors.py`.
+- Code is case-insensitive unique and locked once any record uses it. Exactly one default per master.
+- System records (`is_system`) cannot be deleted or deactivated, nor change code (or `stage`).
+- Never branch on a master's name in code: use `code`, or `stage` for enquiry statuses.
+- Use `python manage.py seed_dev`; per-app `seed.py` delegates to idempotent module services.
+
+Legacy catalog/sales models retain their incoming schema for this merge. Adoption of BaseModel,
+soft deletion and shared numbering is a separate owner-reviewed PR.

@@ -65,6 +65,12 @@ export const catalogItemSchema = z.object({
   name: z.string(),
   specification: z.string(),
   uom: z.string(),
+  /** Master-data ids (see src/masters/adapters.ts). */
+  itemTypeId: z.number().nullish(),
+  materialTypeId: z.number().nullish(),
+  baseUomId: z.number().nullish(),
+  salesUomId: z.number().nullish(),
+  storageConditionId: z.number().nullish(),
   /** AED, major units. */
   unitPrice: z.number(),
   unitCost: z.number(),
@@ -77,7 +83,9 @@ export const quotationLineSchema = z.object({
   description: z.string().trim().min(1, "Choose an item."),
   specification: z.string(),
   section: z.enum(lineSections).nullable(),
-  uom: z.string().trim().min(1, "Enter a unit."),
+  /** Display symbol of the UOM master; `uomId` is the reference. */
+  uom: z.string().trim().min(1, "Choose a unit."),
+  uomId: z.number().nullish(),
   qty: z
     .number({ error: "Enter a quantity." })
     .gt(0, "Quantity must be more than 0.")
@@ -112,6 +120,9 @@ export const quotationFieldsSchema = z.object({
   projectName: z.string().trim(),
   siteLocation: z.string().trim(),
   enquiryRef: z.string().trim(),
+  sectorId: z.number().nullish(),
+  jobTypeId: z.number().nullish(),
+  scopeOfWorkId: z.number().nullish(),
   salespersonId: z.string().min(1, "Choose a salesperson."),
   date: dateString,
   validUntil: dateString,

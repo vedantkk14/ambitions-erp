@@ -1,8 +1,10 @@
-"""Future seed data: item types, material types, units, storage conditions and items."""
+"""Idempotent catalog development data, called by seed_dev."""
+
+from . import services
 
 ORDER = 10
 
 
 def run(ctx):
-    """Catalog owner supplies idempotent seeds when its models exist."""
-    return {"created": 0, "updated": 0}
+    counts = services.seed_masters()
+    return {"created": sum(counts.values()), "updated": 0}

@@ -110,3 +110,40 @@ describe("session inactivity across tabs", () => {
     expect(tokenStore.get()).toBeNull();
   });
 });
+
+
+describe("session recovery on opening the application", () => {
+  it("restores a valid server session without asking for credentials again", async () => {
+    const result = session();
+    vi.mocked(refresh).mockImplementationOnce(async () => {
+      tokenStore.set(result.access, result.user);
+      return result;
+    });
+    await mount();
+    expect(initCsrf).toHaveBeenCalled();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(currentAuth!.status).toBe("authenticated");
+    expect(publicApi).not.toHaveBeenCalled();
+    expect(currentAuth!.user?.id).toBe(result.user.id);
+  });
+
+  it("stays anonymous when the server has no valid session", async () => {
+    await mount();
+    expect(currentAuth!.status).toBe("anonymous");
+    expect(currentAuth!.user).toBeNull();
+    expect(tokenStore.get()).toBeNull();
+  });
+
+  it("clears a restored session on explicit logout", async () => {
+    const result = session();
+    vi.mocked(refresh).mockImplementationOnce(async () => {
+      tokenStore.set(result.access, result.user);
+      return result;
+    });
+    await mount();
+    await act(async () => currentAuth!.logout());
+    expect(signOut).toHaveBeenCalledTimes(1);
+    expect(currentAuth!.status).toBe("anonymous");
+    expect(tokenStore.get()).toBeNull();
+  });
+});

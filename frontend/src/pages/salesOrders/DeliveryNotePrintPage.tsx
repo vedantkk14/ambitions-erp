@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { useMasterList } from "../../hooks/useMasters";
 import { ArrowLeft, Printer } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { CardSkeleton, DataState } from "../../components/ui/async-state";
@@ -104,6 +105,7 @@ export function DeliveryNotePrintPage({ id }: { id: string }) {
               ))}
             </tbody>
           </table>
+          <HandlingNotes itemIds={ds.lines.map((line) => line.itemId)} />
           {ds.pod && (
             <section className="mt-5 text-[8.5pt]">
               <p className="font-semibold">Proof of delivery</p>
@@ -120,5 +122,27 @@ export function DeliveryNotePrintPage({ id }: { id: string }) {
         </article>
       </div>
     </div>
+  );
+}
+
+/** Storage/handling instructions from the storage-condition master, one line per distinct note. */
+function HandlingNotes({ itemIds }: { itemIds: (string | null)[] }) {
+  const items = useSalesOrderLookups().data?.items ?? [];
+  const conditions = useMasterList("storage-conditions").data;
+  const notes = new Map<string, string>();
+  for (const id of itemIds) {
+    const item = items.find((i) => i.id === id);
+    const condition = conditions?.find((c) => c.id === item?.storageConditionId);
+    const text = String(condition?.handling_notes ?? "").trim();
+    if (condition && text && !notes.has(condition.name)) notes.set(condition.name, text);
+  }
+  if (!notes.size) return null;
+  return (
+    <section className="mt-5 text-[8.5pt]">
+      <p className="font-semibold">Handling instructions</p>
+      <ul className="mt-1 list-disc pl-4">
+        {[...notes].map(([name, text]) => <li key={name}><b>{name}:</b> {text}</li>)}
+      </ul>
+    </section>
   );
 }

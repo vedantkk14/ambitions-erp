@@ -41,3 +41,27 @@ def user_data(user):
         "mfa_enabled": user.mfa_enabled,
         "must_change_password": user.must_change_password,
     }
+
+
+def salespeople():
+    """Active identities assigned quotation creation permission, independent of role names."""
+    from .models import User
+
+    return (
+        User.objects.filter(
+            is_active=True,
+            userrole__role__rolepermission__permission__code="quotation.create",
+            userrole__role__rolepermission__permission__is_active=True,
+        )
+        .distinct()
+        .order_by("full_name", "email")
+    )
+
+
+def identity_name(user_id):
+    from .models import User
+
+    if not str(user_id).isdigit():
+        return "Unknown"
+    user = User.objects.filter(pk=user_id).only("full_name", "email").first()
+    return (user.full_name or user.email) if user else "Unknown"

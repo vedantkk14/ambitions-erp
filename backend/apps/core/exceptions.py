@@ -10,6 +10,22 @@ from rest_framework.response import Response
 logger = logging.getLogger(__name__)
 
 
+class DomainError(exceptions.APIException):
+    """A business-rule failure with a stable machine-readable code for the error envelope."""
+
+    status_code = status.HTTP_409_CONFLICT
+    error_code = "error"
+    default_detail = "Request failed."
+
+    def __init__(self, message=None, *, code=None, details=None, status_code=None):
+        super().__init__(message or self.default_detail)
+        self.message = str(message or self.default_detail)
+        self.error_code = code or self.error_code
+        self.extra = details
+        if status_code:
+            self.status_code = status_code
+
+
 class VersionConflict(Exception):
     def __init__(self, current_version):
         self.current_version = current_version
@@ -45,7 +61,9 @@ def exception_handler(exc, context):
         )
 
     details = None
-    if isinstance(exc, exceptions.ValidationError):
+    if isinstance(exc, DomainError):
+        code, message, details = exc.error_code, exc.message, exc.extra
+    elif isinstance(exc, exceptions.ValidationError):
         code = "validation_error"
         message = "Validation failed."
         details = response.data

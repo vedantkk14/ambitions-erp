@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { ClassificationFields } from "../../components/masters/SalesClassification";
 import {
   ArrowLeft,
   Check,
@@ -13,7 +14,8 @@ import { CostMarginPanel, TotalsList } from "../../components/sales/ui";
 import { CardSkeleton, DataState } from "../../components/ui/async-state";
 import { toast } from "../../components/ui/toast";
 import { useQuotation, useQuotationLookups, useSaveQuotation } from "../../hooks/useQuotations";
-import { ApiError, simulateExternalEdit } from "../../api/quotations";
+import { ApiError } from "../../api/quotations";
+import { simulateExternalEdit } from "../../api/quotationsClient";
 import { useSession, type SessionUser } from "../../lib/permissions";
 import { confirmLeave, go, setLeaveGuard } from "../../lib/route";
 import { addDays, dateTime, dubaiToday, money } from "../../lib/formatters";
@@ -50,6 +52,7 @@ function newLine(section: QuotationLine["section"]): QuotationLine {
     specification: "",
     section,
     uom: "",
+    uomId: null,
     qty: 1,
     unitPrice: 0,
     discountPct: 0,
@@ -66,6 +69,9 @@ function blankForm(user: SessionUser, lookups: QuotationLookups): QuotationForm 
     projectName: "",
     siteLocation: "",
     enquiryRef: "",
+    sectorId: null,
+    jobTypeId: null,
+    scopeOfWorkId: null,
     salespersonId: lookups.salespeople.some((p) => p.id === user.id) ? user.id : "",
     date: today,
     validUntil: addDays(today, QUOTE_VALIDITY_DAYS),
@@ -85,7 +91,7 @@ function blankForm(user: SessionUser, lookups: QuotationLookups): QuotationForm 
 function formFromQuote(q: Quotation): QuotationForm {
   return {
     customerId: q.customerId, contactId: q.contactId, projectName: q.projectName, siteLocation: q.siteLocation,
-    enquiryRef: q.enquiryRef, salespersonId: q.salespersonId, date: q.date, validUntil: q.validUntil,
+    enquiryRef: q.enquiryRef, sectorId: q.sectorId, jobTypeId: q.jobTypeId, scopeOfWorkId: q.scopeOfWorkId, salespersonId: q.salespersonId, date: q.date, validUntil: q.validUntil,
     currency: q.currency, exchangeRate: q.exchangeRate, priceBasis: q.priceBasis, paymentTerms: q.paymentTerms,
     deliveryPeriod: q.deliveryPeriod, useSections: q.useSections, lines: q.lines, termsTemplate: q.termsTemplate,
     terms: q.terms, notes: q.notes, attachments: q.attachments,
@@ -445,6 +451,7 @@ function QuotationEditor({
               <Field label="Site location" htmlFor={fieldId("siteLocation")}>
                 <input {...a11y("siteLocation")} className="q-input" value={form.siteLocation} onChange={(event) => set("siteLocation", event.target.value)} placeholder="e.g. Dubai Investment Park 2" />
               </Field>
+              <ClassificationFields idPrefix="qf" form={form} set={(field, value) => set(field, value)} />
               <Field label="Enquiry ref. (optional)" htmlFor={fieldId("enquiryRef")}>
                 <input {...a11y("enquiryRef")} className="q-input" value={form.enquiryRef} onChange={(event) => set("enquiryRef", event.target.value)} placeholder="e.g. EN-1090" />
               </Field>

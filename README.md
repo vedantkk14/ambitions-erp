@@ -234,3 +234,29 @@ API access defaults to authenticated users. Public auth endpoints and health exp
 - Celery + Redis for background work.
 - WeasyPrint for documents.
 - SMTP delivery, Redis cache, CAPTCHA, SSO and additional roles.
+
+## Catalog and sales integration
+
+The master and item pages and quotations use authenticated Django APIs by default.
+All real module requests share `frontend/src/shared/auth/api.ts` (in-memory Bearer token,
+HttpOnly refresh cookie, CSRF and one refresh retry). Configure the Vite development proxy
+with `frontend/.env.example`; explicitly enable `VITE_USE_MOCK_MASTERS=true` only for local mocks.
+Development actor headers never grant access. Account creation remains invitation-only.
+
+After migrations, run `python manage.py sync_permissions` and `python manage.py seed_dev`.
+Development seeding delegates to each app's ordered `seed.py` and preserves existing data.
+`seed_dev --only catalog,sales` seeds the incoming business fixtures without creating users.
+`seed_dev` requires DEBUG or explicit SEED_DEV_ALLOWED. Configure DEV_SEED_PASSWORD privately;
+never commit credentials. The separate `seed_masters` management command has been removed.
+
+Follow-up PRs:
+- Catalog and sales owners adopt BaseModel, audit fields, soft deletion and mandatory version
+  preconditions consistently, using new app-scoped migrations. Incoming schemas are preserved here.
+- Sales replaces its local DocumentSequence allocator with core.services.next_number and migrates
+  historical string user references to authenticated user relations without rewriting old migrations.
+- Shri reviews and takes over catalog masters, items, UOM conversions and the public service contracts.
+- Sales implements persistent order/dispatch/inventory APIs: these frontend flows still use existing
+  mocks, including when quoting against the real backend. Opening an order page does not imply persistence.
+- Module owners replace legacy seed-id adapters with API master lookups in remaining mock modules.
+
+Shared merge changes still require a PR approved by all three developers.

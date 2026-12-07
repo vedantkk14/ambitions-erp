@@ -1,7 +1,7 @@
 import {
   LayoutDashboard, Handshake, ShoppingCart, Warehouse, Factory, Database,
   Inbox, MessageSquare, FileText, ClipboardList, Boxes, Upload,
-  LayoutGrid, Tags, Layers, Thermometer, Ruler, ListChecks, BriefcaseBusiness,
+  LayoutGrid, Tags, Thermometer, Ruler, ListChecks, BriefcaseBusiness,
   ListTodo, Wrench,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -32,15 +32,14 @@ export const navigationGroups: NavigationGroup[] = [
   ] }] },
   { label: "Master Data", icon: Database, sections: [
     { label: "Material & Inventory Masters", items: [
-      { label: "Item Types", path: "masters/item-types", icon: Tags },
-      { label: "Material Types", path: "masters/material-types", icon: Layers },
+      { label: "Items", path: "masters/items", icon: Tags },
       { label: "Storage Conditions", path: "masters/storage-conditions", icon: Thermometer },
-      { label: "Units of Measurement", path: "masters/units", icon: Ruler },
+      { label: "Units of Measurement", path: "masters/uoms", icon: Ruler },
     ] },
     { label: "CRM & Sales Masters", items: [
       { label: "Enquiry Statuses", path: "masters/enquiry-statuses", icon: ListChecks },
       { label: "Enquiry Sectors", path: "masters/enquiry-sectors", icon: BriefcaseBusiness },
-      { label: "Scope of Work", path: "masters/scope-of-work", icon: ListTodo },
+      { label: "Scope of Work", path: "masters/scopes-of-work", icon: ListTodo },
       { label: "Job Types", path: "masters/job-types", icon: Wrench },
     ] },
   ] },

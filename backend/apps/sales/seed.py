@@ -1,8 +1,10 @@
-"""Future seed data: customers, enquiries, quotations, sales orders and dispatches."""
+"""Idempotent sales development data, called by seed_dev."""
+
+from . import services
 
 ORDER = 40
 
 
 def run(ctx):
-    """Sales owner supplies idempotent seeds when its models exist."""
-    return {"created": 0, "updated": 0}
+    counts = services.seed_masters()
+    return {"created": sum(counts.values()), "updated": 0}

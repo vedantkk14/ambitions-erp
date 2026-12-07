@@ -1,4 +1,5 @@
 import { CardSkeleton, DataState } from "../../components/ui/async-state";
+import { ClassificationPrintLine } from "../../components/masters/SalesClassification";
 import { PrintSheet } from "../../components/sales/PrintSheet";
 import { useQuotation, useQuotationLookups } from "../../hooks/useQuotations";
 import { go } from "../../lib/route";
@@ -36,6 +37,7 @@ export function QuotationPrintPage({ id }: { id: string }) {
           <p className="text-[8pt] font-semibold uppercase tracking-wider text-[#5b665e]">Project</p>
           <p className="mt-1 font-semibold">{q.projectName || "—"}</p>
           {q.siteLocation && <p>Site: {q.siteLocation}</p>}
+          <ClassificationPrintLine value={q} />
           {q.enquiryRef && <p>Your ref: {q.enquiryRef}</p>}
           <p>Price basis: {q.priceBasis} · {q.currency}</p>
         </>

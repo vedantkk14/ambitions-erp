@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { authApi, refresh, safeNext } from "./api";
+import { apiRequest, authApi, refresh, safeNext } from "./api";
 import { tokenStore } from "./tokenStore";
 import { IDLE_MS, WARNING_MS, idleState } from "./idle";
 
@@ -58,5 +58,49 @@ describe("idle deadline", () => {
     expect(idleState(0, WARNING_MS - 1).warning).toBe(false);
     expect(idleState(0, WARNING_MS)).toEqual({ expired: false, warning: true, remaining: 120 });
     expect(idleState(0, IDLE_MS)).toEqual({ expired: true, warning: true, remaining: 0 });
+  });
+});
+
+
+describe("business API transport", () => {
+  it("uses the session token and cookie, refreshes once and retries a versioned master write", async () => {
+    tokenStore.set("expired", user);
+    const fetcher = vi.fn().mockResolvedValueOnce(ok({}, 401))
+      .mockResolvedValueOnce(ok({ access: "renewed", user }))
+      .mockResolvedValueOnce(ok({ id: 7, version: 2 }));
+    vi.stubGlobal("fetch", fetcher);
+    const path = "/api/v1/catalog/masters/item-types/7/";
+    await expect(apiRequest(path, { name: "Updated", version: 1 }, "PATCH")).resolves.toEqual({ id: 7, version: 2 });
+    expect(fetcher.mock.calls.map((call) => call[0])).toEqual([path, "/api/v1/auth/refresh/", path]);
+    const request = fetcher.mock.calls[2][1];
+    expect(request.headers.Authorization).toBe("Bearer renewed");
+    expect(request.headers["X-CSRFToken"]).toBe("test-csrf");
+    expect(request.headers["X-Dev-Role"]).toBeUndefined();
+    expect(request.headers["X-Dev-User"]).toBeUndefined();
+    expect(request.credentials).toBe("include");
+    expect(JSON.parse(request.body)).toEqual({ name: "Updated", version: 1 });
+  });
+  it("does not forward credentials to an arbitrary URL", () => {
+    expect(() => apiRequest("https://other.example/api/v1/catalog/items/")).toThrow("Expected an API v1 path.");
+  });
+});
+
+
+describe("service failure messages", () => {
+  it("reports unreachable servers without exposing a browser fetch error", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+    await expect(apiRequest("/api/v1/catalog/items/")).rejects.toMatchObject({ status: 0, code: "network_error" });
+  });
+  it("reports a missing API route when the server returns an HTML 404", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("<html>Not found</html>", { status: 404 })));
+    await expect(apiRequest("/api/v1/catalog/items/")).rejects.toMatchObject({ status: 404, message: "The requested resource could not be found." });
+  });
+  it("rejects malformed success responses before pages consume them", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("<html>Unexpected page</html>")));
+    await expect(apiRequest("/api/v1/catalog/items/")).rejects.toMatchObject({ status: 502, code: "invalid_response" });
+  });
+  it("preserves cancellation rather than reporting a connection failure", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new DOMException("Aborted", "AbortError")));
+    await expect(apiRequest("/api/v1/catalog/items/")).rejects.toMatchObject({ name: "AbortError" });
   });
 });

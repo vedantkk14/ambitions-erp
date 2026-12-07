@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown } from "lucide-react";
 import { cn } from "../../lib/utils";
@@ -20,11 +20,16 @@ interface ComboboxProps<T> {
   disabled?: boolean;
 }
 
-/** Searchable select. The list renders in a portal so table cells don't clip it. */
+/**
+ * Searchable select. The list renders in a portal so table cells don't clip it, except inside
+ * a dialog or sheet: those block clicks on anything outside them, so the list stays inline.
+ */
 export function Combobox<T>({
   id, items, value, getKey, getLabel, getSearchText, renderItem, onChange,
   placeholder, invalid, describedBy, className, label, disabled,
 }: ComboboxProps<T>) {
+  // Stable, so it runs once when the list appears and doesn't fight later scrolling.
+  const reveal = useCallback((node: HTMLElement | null) => node?.scrollIntoView({ block: "nearest" }), []);
   const listId = useId();
   const input = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
@@ -57,6 +62,7 @@ export function Combobox<T>({
     setOpen(false);
     setQuery("");
   };
+  const inDialog = open && !!input.current?.closest('[role="dialog"]');
   const below = rect ? window.innerHeight - rect.bottom > 280 || rect.top < 280 : true;
 
   return (
@@ -110,13 +116,17 @@ export function Combobox<T>({
         aria-hidden="true"
         className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
       />
-      {open && rect &&
-        createPortal(
+      {open && rect && (() => {
+        const list = (
           <ul
             id={listId}
             role="listbox"
-            className="fixed z-[70] max-h-64 overflow-auto rounded-2xl border border-border bg-card p-1.5 text-foreground shadow-float"
-            style={{
+            className={cn(
+              "z-[70] max-h-64 overflow-auto rounded-2xl border border-border bg-card p-1.5 text-foreground shadow-float",
+              inDialog ? "absolute inset-x-0 top-full mt-1" : "fixed",
+            )}
+            ref={inDialog ? reveal : undefined}
+            style={inDialog ? undefined : {
               left: Math.max(8, Math.min(rect.left, window.innerWidth - Math.max(rect.width, 280) - 8)),
               width: Math.min(Math.max(rect.width, 280), window.innerWidth - 16),
               ...(below ? { top: rect.bottom + 4 } : { bottom: window.innerHeight - rect.top + 4 }),
@@ -143,9 +153,10 @@ export function Combobox<T>({
             ) : (
               <li className="px-3 py-3 text-sm text-muted-foreground">No matches found.</li>
             )}
-          </ul>,
-          document.body,
-        )}
+          </ul>
+        );
+        return inDialog ? list : createPortal(list, document.body);
+      })()}
     </div>
   );
 }
