@@ -68,6 +68,35 @@ def digest(value):
 
 
 @transaction.atomic
+def seed_development_users(password):
+    """Seed-only write boundary; preserve existing passwords, MFA and role assignments."""
+    sync_permissions()
+    counts = {"created": 0, "updated": 0}
+    administrator = None
+    for email, name in [
+        ("admin@ambitions.local", "Development Admin"),
+        ("planner@ambitions.local", "Development Planner"),
+        ("store@ambitions.local", "Development Storekeeper"),
+    ]:
+        user, created = User.objects.get_or_create(email=email, defaults={"full_name": name})
+        if created:
+            validate_password(password, user)
+            user.set_password(password)
+            user.save(update_fields=["password"])
+        elif user.full_name != name:
+            user.full_name = name
+            user.save(update_fields=["full_name"])
+        counts["created" if created else "updated"] += 1
+        if email == "admin@ambitions.local":
+            administrator = user
+    role = Role.objects.get(code="super_admin")
+    assignment, created = UserRole.objects.get_or_create(user=administrator, role=role)
+    if created:
+        audit("role_assigned", administrator, target=assignment, metadata={"role": role.code})
+    return administrator, counts
+
+
+@transaction.atomic
 def sync_permissions(sender=None, **kwargs):
     codes = set()
     for app in apps.get_app_configs():

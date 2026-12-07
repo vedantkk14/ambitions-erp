@@ -6,12 +6,30 @@ from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
 from django.http import Http404
 from rest_framework import exceptions, status
 from rest_framework.response import Response
-from rest_framework.views import exception_handler as drf_exception_handler
 
 logger = logging.getLogger(__name__)
 
 
+class VersionConflict(Exception):
+    def __init__(self, current_version):
+        self.current_version = current_version
+        super().__init__("This record was changed by someone else. Reload and try again.")
+
+
 def exception_handler(exc, context):
+    from rest_framework.views import exception_handler as drf_exception_handler
+
+    if isinstance(exc, VersionConflict):
+        return Response(
+            {
+                "error": {
+                    "code": "version_conflict",
+                    "message": str(exc),
+                    "details": {"current_version": exc.current_version},
+                }
+            },
+            status=status.HTTP_409_CONFLICT,
+        )
     response = drf_exception_handler(exc, context)
     if response is None:
         logger.error("Unhandled API exception", exc_info=(type(exc), exc, exc.__traceback__))

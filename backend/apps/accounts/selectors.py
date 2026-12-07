@@ -1,6 +1,12 @@
 from .models import Permission, UserRole, UserSession
 
 
+def development_admin():
+    from .models import User
+
+    return User.objects.filter(email="admin@ambitions.local").first()
+
+
 def permission_codes(user):
     if not user or not user.is_authenticated or not user.is_active:
         return set()

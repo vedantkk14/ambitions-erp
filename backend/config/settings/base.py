@@ -94,6 +94,8 @@ FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:5173").rstrip("/")
 ADMIN_URL = env("ADMIN_URL", default="admin/")
 ENABLE_DJANGO_ADMIN = env.bool("ENABLE_DJANGO_ADMIN", default=False)
 PWNED_CHECK_ENABLED = env.bool("PWNED_CHECK_ENABLED", default=True)
+SEED_DEV_ALLOWED = env.bool("SEED_DEV_ALLOWED", default=False)
+DEV_SEED_PASSWORD = env("DEV_SEED_PASSWORD", default="")
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=["http://localhost:5173"])
 CORS_ALLOW_CREDENTIALS = True
 CSRF_FAILURE_VIEW = "apps.accounts.views.csrf_failure"

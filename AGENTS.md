@@ -40,3 +40,12 @@ Declare permission codes in your app's `permissions.py`; run `sync_permissions` 
 Use `has_permission` / `HasPermission`; protected business views must declare their permission.
 Never authorize by `is_superuser` or role name. Never log passwords, tokens, OTPs or MFA secrets.
 Access tokens stay in memory; refresh tokens stay in the HTTP-only auth cookie.
+
+## Core building blocks
+
+Business models inherit `core.models.BaseModel`; APIs use `BaseModelSerializer` and
+`BaseModelViewSet` with explicit fields and permission maps. API updates require `version`;
+never hard-delete business records: activate/deactivate them instead.
+Do not use `queryset.update()` on BaseModel rows without bumping `version` with `F("version") + 1`.
+Allocate document references only through `core.services.next_number`, inside the document's transaction.
+Each app owns its idempotent `seed.py`; use `seed_dev --list` or `--only core,production`.

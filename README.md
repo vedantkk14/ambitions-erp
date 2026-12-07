@@ -138,6 +138,53 @@ Migration `accounts/0002` replaces username login with unique, case-insensitive 
 
 Declare permission codes in each app's `permissions.py`; `post_migrate` and `python manage.py sync_permissions` synchronize them. The Super Admin system role receives all active permissions. Future roles are database records with permission links and a `requires_mfa` policy. Never authorize by role name. Shared changes still require all three developers' PR approval.
 
+## Shared core building blocks
+
+Business models inherit `apps.core.models.BaseModel`. Its default manager includes inactive records;
+use `.active()` or `.inactive()` explicitly. `save(user=user)` records the actor and initializes version
+1; subsequent saves increment the version. The original `TimeStampedModel` remains available and the
+existing audit log is unchanged.
+
+Use `BaseModelSerializer` with explicit `Meta.fields` and `BaseModelViewSet` with a `permission_map`.
+Audit fields are always returned and cannot be assigned by the client. `version` is returned in responses
+and accepted as the required concurrency precondition for updates, including PATCH; it is not a field
+clients can overwrite. Missing versions return 400 and stale versions return the standard 409
+`version_conflict` envelope with `details.current_version`. Creation starts at version 1.
+
+DELETE is a deactivation, requires `?version=n`, and returns the updated record with HTTP 200. Explicit
+`POST {id}/activate/` and `POST {id}/deactivate/` accept `{version}`. Lists default to active records;
+`?is_active=false` and `?is_active=all` expose the other selections. Existing pagination, search and
+ordering remain available. `BaseModelAdmin` records the actor and makes audit fields read-only.
+
+Use `versioned_update(model_or_instance, pk, expected_version=..., changes=..., user=...)` to lock and
+re-read a row before updating it. For document references use `next_number("WO")`, e.g. `WO-2026-0001`.
+Prefixes are declared in `apps/core/numbering.py`; the counter is scoped to prefix and Dubai calendar
+year. Call it **inside the transaction that saves the document**, so a failed save rolls the allocation
+back. `DocumentSequence` is read-only in admin. This foundation does not add business document APIs.
+
+## Development seed data
+
+From `backend/`, after migrations:
+
+```sh
+python manage.py seed_dev --list
+python manage.py seed_dev
+python manage.py seed_dev --only core,production
+```
+
+`seed_dev` requires `DEBUG=True` or an explicit `SEED_DEV_ALLOWED=True` setting. Each discovered local
+app's `seed.py` runs in its own transaction, in `ORDER` order, with a deterministic `random.Random(42)`
+context and the development administrator. The summary reports created/updated counts. Filtering with
+`--only` does not implicitly run core: seed core first when another seed needs the development user.
+`--list` performs discovery without writing data.
+
+The core seed creates `admin@ambitions.local`, `planner@ambitions.local` and `store@ambitions.local`.
+Only the administrator receives the existing Super Admin role. Set `DEV_SEED_PASSWORD` in `backend/.env`
+for newly created users; if unset, a random password is printed once for that run's newly created users.
+Existing passwords, MFA enrollment and role assignments are preserved. Running the command again does
+not duplicate users. These are development accounts; MFA requirements still apply. Other app seeds are
+placeholders for their owners to populate once business models exist.
+
 ## Backend checks
 
 With the backend virtual environment active and PostgreSQL running, from `backend/`:
@@ -182,7 +229,6 @@ API access defaults to authenticated users. Public auth endpoints and health exp
 
 ## Planned
 
-- Full business BaseModel (`created_by`, `updated_by`, `is_active`, `version`).
 - Module business models, service functions and API endpoints, followed by frontend integration.
 - Docker and deployment configuration (the CI PostgreSQL container is only a test service).
 - Celery + Redis for background work.
