@@ -126,6 +126,15 @@ class Quotation(TimeStampedModel):
     date = models.DateField()
     valid_until = models.DateField()
     currency = models.CharField(max_length=3, default="AED")
+    site_country = models.ForeignKey(
+        "core.Country", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    site_state = models.ForeignKey(
+        "core.StateCounty", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    issuing_location = models.ForeignKey(
+        "core.Location", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
     exchange_rate = models.DecimalField(max_digits=18, decimal_places=6, default=1)
     price_basis = models.CharField(max_length=30)
     payment_terms = models.CharField(max_length=300, blank=True)

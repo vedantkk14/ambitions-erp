@@ -8,6 +8,7 @@ import { DataState } from "../components/ui/async-state";
 import { toast } from "../components/ui/toast";
 import { StatusBadge } from "../components/sales/ui";
 import { MasterForm } from "../components/masters/MasterForm";
+import { MasterName } from "../components/masters/SalesClassification";
 import { ConversionsPanel } from "../components/masters/ConversionsPanel";
 import { useMasterList, useMasterMutations } from "../hooks/useMasters";
 import { ApiError } from "../api/http";
@@ -29,8 +30,9 @@ function Cell({ column, record }: { column: ExtraColumn; record: MasterRecord })
   if (column.render === "bool") return value ? <Check size={16} className="text-positive" aria-label="Yes" /> : <span className="text-muted-foreground" aria-label="No">—</span>;
   if (column.render === "color")
     return <span className="flex items-center gap-2"><span className="h-3.5 w-3.5 rounded-full border border-border" style={{ background: String(value) }} aria-hidden="true" /><span className="font-mono text-xs">{String(value)}</span></span>;
+  if (column.render === "ref") return <MasterName masterKey={column.ref!} id={value as number | null} />;
   if (column.render === "option") return <span className="capitalize">{String(value ?? "—").replace("_", " ")}</span>;
-  const text = value === undefined || value === "" ? "" : String(value);
+  const text = value === undefined || value === null || value === "" ? "" : String(value);
   return text ? <span className="block max-w-[260px] truncate" title={text}>{text}</span> : <span className="text-muted-foreground">—</span>;
 }
 
@@ -155,12 +157,12 @@ export function MasterLookupPage({ masterKey }: { masterKey: MasterKey }) {
             </div>
           ) : (
             <div className={cn(list.isFetching && "opacity-70 transition-opacity")}>
-              <div className="desktop-table hidden md:block">
+              <div className={cn("desktop-table hidden md:block", cfg.scroll && "overflow-x-auto [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap")}>
                 <table>
                   <thead>
                     <tr>
                       <th className="w-12"><span className="sr-only">Order</span></th>
-                      <th>Code</th><th>Name</th>
+                      <th>Code</th><th>{cfg.nameLabel ?? "Name"}</th>
                       {cfg.extraColumns.map((c) => <th key={c.field} className={c.wide ? "hidden lg:table-cell" : undefined}>{c.label}</th>)}
                       <th>Status</th><th className="w-14"><span className="sr-only">Actions</span></th>
                     </tr>

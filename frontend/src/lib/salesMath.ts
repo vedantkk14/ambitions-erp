@@ -113,15 +113,18 @@ export function numberToWords(value: number): string {
   }
   return parts.join(" ");
 }
-const currencyWords: Record<Currency, [string, string]> = {
+const currencyWords: Record<string, [string, string]> = {
   AED: ["UAE Dirhams", "Fils"],
   SAR: ["Saudi Riyals", "Halalas"],
   OMR: ["Omani Rials", "Baisa"],
   USD: ["US Dollars", "Cents"],
+  INR: ["Indian Rupees", "Paise"],
+  NGN: ["Nigerian Naira", "Kobo"],
+  GHS: ["Ghanaian Cedis", "Pesewas"],
 };
 export function amountInWords(minor: number, currency: Currency) {
   const abs = Math.abs(minor);
-  const [major, sub] = currencyWords[currency];
+  const [major, sub] = currencyWords[currency] ?? [currency, "Cents"];
   const fraction = abs % 100;
   return `${minor < 0 ? "Minus " : ""}${major} ${numberToWords(Math.floor(abs / 100))}${
     fraction ? ` and ${sub} ${numberToWords(fraction)}` : ""

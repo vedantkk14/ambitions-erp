@@ -6,6 +6,7 @@ import { Button } from "../ui/button";
 import { Field } from "../sales/ui";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { toast } from "../ui/toast";
+import { MasterSelect } from "./MasterSelect";
 import { ApiError } from "../../api/http";
 import { useMasterMutations, useMasterUsage } from "../../hooks/useMasters";
 import { setLeaveGuard } from "../../lib/route";
@@ -83,6 +84,7 @@ export function MasterForm({
       const v = values[f.name];
       if (f.required && (v === "" || v === undefined)) next[f.name] = "This field is required.";
       if (f.type === "number" && v !== "" && (!Number.isInteger(Number(v)) || Number(v) < (f.min ?? 0) || Number(v) > (f.max ?? 9999))) next[f.name] = `Enter a whole number from ${f.min ?? 0} to ${f.max ?? 9999}.`;
+      if (f.type === "decimal" && v !== "" && !(Number(v) > 0)) next[f.name] = "Enter a number more than 0.";
       if (f.type === "color" && !/^#[0-9A-Fa-f]{6}$/.test(String(v))) next[f.name] = "Pick a colour.";
     }
     setErrors(next);
@@ -97,7 +99,8 @@ export function MasterForm({
     if (!codeLocked) body.code = String(values.code).trim();
     for (const f of cfg.extraFields) {
       if (locked(f.name)) continue;
-      body[f.name] = f.type === "number" ? Number(values[f.name]) : values[f.name];
+      const v = values[f.name];
+      body[f.name] = f.type === "number" ? Number(v) : f.type === "ref" && v === "" ? null : v;
     }
     try {
       const saved = record
@@ -135,7 +138,18 @@ export function MasterForm({
       );
     return (
       <Field key={f.name} label={f.label + (f.required ? " *" : "")} htmlFor={id} error={errors[f.name]} hint={disabled ? "Locked on system records." : f.help}>
-        {f.type === "textarea" ? (
+        {f.type === "ref" ? (
+          <MasterSelect
+            masterKey={f.ref!} id={id} label={f.label} clearable={!f.required} placeholder="Select…"
+            value={value === "" ? null : Number(value)}
+            filter={f.parent ? (r) => r[f.parent!] === values[f.parent!] : undefined}
+            onChange={(next) => {
+              set(f.name, next ?? "");
+              // A new parent makes the dependent choice invalid.
+              for (const child of cfg.extraFields) if (child.parent === f.name && next !== value) set(child.name, "");
+            }}
+          />
+        ) : f.type === "textarea" ? (
           <textarea id={id} rows={3} className="q-input h-auto py-2" value={String(value)} onChange={(e) => set(f.name, e.target.value)} />
         ) : f.type === "select" ? (
           <Select value={String(value)} onValueChange={(v) => set(f.name, v)} disabled={disabled}>
@@ -148,7 +162,7 @@ export function MasterForm({
             <input aria-label={`${f.label} hex`} className="q-input w-32 font-mono" value={String(value)} onChange={(e) => set(f.name, e.target.value)} maxLength={7} />
           </div>
         ) : (
-          <input id={id} className="q-input" inputMode={f.type === "number" ? "numeric" : undefined} value={String(value)} disabled={disabled} onChange={(e) => set(f.name, e.target.value)} />
+          <input id={id} className="q-input" inputMode={f.type === "number" ? "numeric" : f.type === "decimal" ? "decimal" : undefined} value={String(value)} disabled={disabled} onChange={(e) => set(f.name, e.target.value)} />
         )}
       </Field>
     );

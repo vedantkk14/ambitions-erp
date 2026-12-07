@@ -1,6 +1,7 @@
 """Quotation writes. Every state change goes through here so the rules hold server-side."""
 
 from datetime import timedelta
+from decimal import Decimal
 
 from django.db import transaction
 from django.utils import timezone
@@ -9,6 +10,7 @@ from rest_framework.exceptions import NotFound
 from apps.catalog.selectors import items_by_ref, uoms_by_id
 from apps.core.exceptions import DomainError
 from apps.core.permissions import has_permission
+from apps.core.selectors import currency_rates
 
 from . import rules, selectors
 from .models import (
@@ -69,6 +71,49 @@ def get_quotation(pk, *, lock=False) -> Quotation:
     if quote is None:
         raise NotFound("This quotation doesn't exist.")
     return quote
+
+
+def resolve_rate(currency: str, rate=None) -> Decimal:
+    """AED per one unit: the given override, else the Currency master. AED is always 1."""
+    rates = currency_rates()
+    if currency not in rates:
+        raise _error(
+            f"Currency {currency} is not set up or is inactive.",
+            details={"currency": ["Add or activate it under Master Data → Currency."]},
+        )
+    if currency == "AED":
+        return Decimal(1)
+    return rate or rates[currency]
+
+
+def reprice(*, from_rate, to_currency: str, to_rate=None, lines: list[dict]) -> dict:
+    """Move line prices into another currency.
+
+    A price still equal to the catalogue price is recalculated from the AED catalogue,
+    so switching back and forth doesn't drift; an edited price is converted as it stands.
+    """
+    rate = resolve_rate(to_currency, to_rate)
+    items = items_by_ref([line.get("itemId") for line in lines])
+
+    def moved(value, item, catalogue_field):
+        if value is None:
+            return None
+        if item is not None:
+            aed = getattr(item, catalogue_field)
+            if value == rules.convert(aed, Decimal(1), from_rate):
+                return rules.convert(aed, Decimal(1), rate)
+        return rules.convert(value, from_rate, rate)
+
+    return {
+        "exchangeRate": rate,
+        "lines": [
+            {
+                "unitPrice": moved(line["unitPrice"], items.get(line.get("itemId")), "unit_price"),
+                "unitCost": moved(line["unitCost"], items.get(line.get("itemId")), "unit_cost"),
+            }
+            for line in lines
+        ],
+    }
 
 
 def _build_lines(quote, lines: list[dict]) -> list[QuotationLine]:
@@ -178,6 +223,9 @@ _COPIED = [
     "salesperson_id",
     "currency",
     "exchange_rate",
+    "site_country",
+    "site_state",
+    "issuing_location",
     "price_basis",
     "payment_terms",
     "delivery_period",

@@ -1,17 +1,22 @@
 import {
-  Tags, Layers, Thermometer, Ruler, ListChecks, BriefcaseBusiness, ListTodo, Wrench,
+  Tags, Layers, Thermometer, Ruler, ListChecks, BriefcaseBusiness, ListTodo, Wrench, Globe, Map as MapIcon, Banknote, MapPin,
   type LucideIcon,
 } from "lucide-react";
 
 export type MasterKey =
   | "item-types" | "material-types" | "storage-conditions" | "uoms"
-  | "enquiry-statuses" | "enquiry-sectors" | "scopes-of-work" | "job-types";
-export type MasterModule = "catalog" | "sales";
+  | "enquiry-statuses" | "enquiry-sectors" | "scopes-of-work" | "job-types"
+  | "countries" | "states" | "currencies" | "locations";
+export type MasterModule = "catalog" | "sales" | "core";
 
 export interface ExtraField {
   name: string;
   label: string;
-  type: "text" | "textarea" | "bool" | "select" | "color" | "number";
+  type: "text" | "textarea" | "bool" | "select" | "color" | "number" | "decimal" | "ref";
+  /** For `ref`: the master to pick from. */
+  ref?: MasterKey;
+  /** For `ref`: only offer records whose `field` matches this form's value of `field`. */
+  parent?: string;
   options?: { value: string; label: string }[];
   required?: boolean;
   min?: number;
@@ -22,7 +27,8 @@ export interface ExtraField {
 export interface ExtraColumn {
   field: string;
   label: string;
-  render?: "text" | "bool" | "color" | "option";
+  render?: "text" | "bool" | "color" | "option" | "ref";
+  ref?: MasterKey;
   /** Hide below the `lg` breakpoint. */
   wide?: boolean;
 }
@@ -36,9 +42,42 @@ export interface MasterConfig {
   description: string;
   /** Fields whose value cannot change on a system record besides `code`. */
   protectedFields?: string[];
+  nameLabel?: string;
+  /** Wide tables scroll sideways. */
+  scroll?: boolean;
   extraFields: ExtraField[];
   extraColumns: ExtraColumn[];
 }
+
+const text = (name: string, label: string): ExtraField => ({ name, label, type: "text" });
+const column = (field: string, label: string): ExtraColumn => ({ field, label, render: "text" });
+const refColumn = (field: string, label: string, ref: MasterKey): ExtraColumn => ({ field, label, render: "ref", ref });
+const GEOGRAPHY = "Country, Location & Currency";
+
+const locationFields: ExtraField[] = [
+  {
+    name: "location_type", label: "Location type", type: "select", required: true, default: "ORGANISATION",
+    options: [
+      { value: "ORGANISATION", label: "ORGANISATION" }, { value: "STORE", label: "STORE" },
+      { value: "WAREHOUSE", label: "WAREHOUSE" },
+    ],
+  },
+  text("warehouse_name", "Store / warehouse name"),
+  text("contact_number", "Contact number"),
+  text("contact_number_2", "Contact number 2"),
+  text("email", "Email"),
+  text("fax", "FAX"),
+  { name: "country", label: "Country", type: "ref", ref: "countries" },
+  { name: "state", label: "State/County", type: "ref", ref: "states", parent: "country" },
+  text("division", "Division"),
+  text("address_line1", "Address line"),
+  text("address_line2", "Address line 2"),
+  text("address_line3", "Address line 3"),
+  text("po_box", "PO box no."),
+  text("postal_code", "Postal code"),
+  text("company_name", "Company name"),
+  { name: "location_number", label: "Location number", type: "number", min: 0, max: 999999, default: 0, required: true },
+];
 
 const yesNo = (name: string, label: string, def = false, help?: string): ExtraField => ({ name, label, type: "bool", default: def, help });
 
@@ -134,6 +173,42 @@ export const masterRegistry: Record<MasterKey, MasterConfig> = {
     key: "job-types", module: "sales", label: "Job Types", singular: "job type", icon: Wrench,
     section: "CRM & Sales Masters", description: "Product and work categories used on enquiries, quotations and orders.",
     extraFields: [], extraColumns: [],
+  },
+  countries: {
+    key: "countries", module: "core", label: "Country", singular: "country", icon: Globe,
+    section: GEOGRAPHY, nameLabel: "Country", description: "Countries used for sites, addresses and locations.",
+    extraFields: [
+      text("capital", "Capital"), text("dial_code", "Dialling code"), text("internet_code", "Internet code"),
+      { name: "currency", label: "Currency", type: "ref", ref: "currencies" },
+    ],
+    extraColumns: [
+      column("capital", "Capital"), column("dial_code", "Dialling code"), column("internet_code", "Internet code"),
+      refColumn("currency", "Currency", "currencies"),
+    ],
+  },
+  states: {
+    key: "states", module: "core", label: "State/County", singular: "state/county", icon: MapIcon,
+    section: GEOGRAPHY, nameLabel: "State/County", description: "States and counties of each country.",
+    extraFields: [{ name: "country", label: "Country", type: "ref", ref: "countries", required: true }],
+    extraColumns: [refColumn("country", "Country", "countries")],
+  },
+  currencies: {
+    key: "currencies", module: "core", label: "Currency", singular: "currency", icon: Banknote,
+    section: GEOGRAPHY, nameLabel: "Currency name",
+    description: "Currencies quotations can be written in, with their value in AED. Use the 3-letter ISO code.",
+    extraFields: [
+      text("symbol", "Symbol"),
+      { name: "rate_to_aed", label: "AED per 1 unit", type: "decimal", required: true, help: "e.g. 3.6725 for USD." },
+    ],
+    extraColumns: [column("symbol", "Symbol"), column("rate_to_aed", "AED per 1 unit")],
+  },
+  locations: {
+    key: "locations", module: "core", label: "Location", singular: "location", icon: MapPin,
+    section: GEOGRAPHY, nameLabel: "Location name", scroll: true,
+    description: "Company offices, stores and warehouses.",
+    extraFields: locationFields,
+    extraColumns: locationFields.map((f): ExtraColumn =>
+      f.type === "ref" ? refColumn(f.name, f.label, f.ref!) : column(f.name, f.label)),
   },
 };
 

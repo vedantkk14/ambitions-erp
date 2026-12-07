@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ClassificationRows } from "../../components/masters/SalesClassification";
+import { GeographyRows } from "../../components/masters/QuoteGeography";
 import * as Tabs from "@radix-ui/react-tabs";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
@@ -209,6 +210,7 @@ function QuotationDetail({
                 <div><dt>TRN</dt><dd>{customer ? customer.trn ?? <span className="text-accent">Not on file</span> : "—"}</dd></div>
                 <div><dt>Project</dt><dd>{quote.projectName || "—"}</dd></div>
                 <div><dt>Site location</dt><dd>{quote.siteLocation || "—"}</dd></div>
+                <GeographyRows value={quote} />
                 <ClassificationRows value={quote} />
                 <div><dt>Enquiry ref.</dt><dd>{quote.enquiryRef || "—"}</dd></div>
                 <div><dt>Salesperson</dt><dd>{quote.salespersonName}</dd></div>

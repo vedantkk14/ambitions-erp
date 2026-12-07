@@ -449,7 +449,7 @@ export async function getSalesOrderLookups() {
       customers: (live?.customers ?? customers).map((c) => ({ ...c, ...(customerAccounts[c.id] ?? noAccount) })),
       items: live?.items ?? items,
       salespeople,
-      exchangeRates,
+      exchangeRates: live?.exchangeRates ?? exchangeRates,
     }),
   );
 }

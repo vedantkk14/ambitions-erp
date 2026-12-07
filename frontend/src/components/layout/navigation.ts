@@ -2,8 +2,7 @@ import {
   LayoutDashboard, Handshake, ShoppingCart, Warehouse, Factory, Database,
   Inbox, MessageSquare, FileText, ClipboardList, Boxes, Upload,
   LayoutGrid, Tags, Thermometer, Ruler, ListChecks, BriefcaseBusiness,
-  ListTodo, Wrench,
-} from "lucide-react";
+  ListTodo, Wrench, Globe, Map as MapIcon, Banknote, MapPin } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { PROCUREMENT_PAGES } from "../../features/procurement/routes";
 import { t } from "../../features/procurement/i18n";
@@ -35,6 +34,12 @@ export const navigationGroups: NavigationGroup[] = [
       { label: "Items", path: "masters/items", icon: Tags },
       { label: "Storage Conditions", path: "masters/storage-conditions", icon: Thermometer },
       { label: "Units of Measurement", path: "masters/uoms", icon: Ruler },
+    ] },
+    { label: "Country, Location & Currency", items: [
+      { label: "Country", path: "masters/countries", icon: Globe },
+      { label: "State/County", path: "masters/states", icon: MapIcon },
+      { label: "Currency", path: "masters/currencies", icon: Banknote },
+      { label: "Location", path: "masters/locations", icon: MapPin },
     ] },
     { label: "CRM & Sales Masters", items: [
       { label: "Enquiry Statuses", path: "masters/enquiry-statuses", icon: ListChecks },

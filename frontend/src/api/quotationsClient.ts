@@ -1,6 +1,14 @@
 import * as mock from "./quotations";
 import * as real from "./quotationsApi";
 import { useMockMasters } from "./masters";
+import { exchangeRates } from "./salesMasterData";
+
+const mockReprice = async ({ fromRate, toCurrency, toRate, lines }: real.RepriceRequest): Promise<real.RepriceResult> => {
+  const exchangeRate = toRate ?? exchangeRates[toCurrency] ?? 1;
+  const move = (v: number | null) => (v === null ? null : Math.round((v * fromRate / exchangeRate) * 100) / 100);
+  return { exchangeRate, lines: lines.map((l) => ({ unitPrice: move(l.unitPrice), unitCost: move(l.unitCost) })) };
+};
+export const repriceLines = useMockMasters ? mockReprice : real.repriceLines;
 
 /** Quotations come from Django unless the mock flag is on. */
 const source = useMockMasters

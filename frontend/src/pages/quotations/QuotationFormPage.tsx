@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ClassificationFields } from "../../components/masters/SalesClassification";
+import { GeographyFields } from "../../components/masters/QuoteGeography";
+import { useCurrencyCodes, useMasterList } from "../../hooks/useMasters";
+import { repriceLines } from "../../api/quotationsClient";
 import {
   ArrowLeft,
   Check,
@@ -28,10 +31,8 @@ import {
 } from "../../lib/quotationMath";
 import { uid } from "../../lib/utils";
 import {
-  currencies,
   priceBases,
   quotationFormSchema,
-  type Currency,
   type Customer,
   type Quotation,
   type QuotationForm,
@@ -72,6 +73,9 @@ function blankForm(user: SessionUser, lookups: QuotationLookups): QuotationForm 
     sectorId: null,
     jobTypeId: null,
     scopeOfWorkId: null,
+    issuingLocationId: null,
+    siteCountryId: null,
+    siteStateId: null,
     salespersonId: lookups.salespeople.some((p) => p.id === user.id) ? user.id : "",
     date: today,
     validUntil: addDays(today, QUOTE_VALIDITY_DAYS),
@@ -91,7 +95,7 @@ function blankForm(user: SessionUser, lookups: QuotationLookups): QuotationForm 
 function formFromQuote(q: Quotation): QuotationForm {
   return {
     customerId: q.customerId, contactId: q.contactId, projectName: q.projectName, siteLocation: q.siteLocation,
-    enquiryRef: q.enquiryRef, sectorId: q.sectorId, jobTypeId: q.jobTypeId, scopeOfWorkId: q.scopeOfWorkId, salespersonId: q.salespersonId, date: q.date, validUntil: q.validUntil,
+    enquiryRef: q.enquiryRef, sectorId: q.sectorId, jobTypeId: q.jobTypeId, scopeOfWorkId: q.scopeOfWorkId, issuingLocationId: q.issuingLocationId, siteCountryId: q.siteCountryId, siteStateId: q.siteStateId, salespersonId: q.salespersonId, date: q.date, validUntil: q.validUntil,
     currency: q.currency, exchangeRate: q.exchangeRate, priceBasis: q.priceBasis, paymentTerms: q.paymentTerms,
     deliveryPeriod: q.deliveryPeriod, useSections: q.useSections, lines: q.lines, termsTemplate: q.termsTemplate,
     terms: q.terms, notes: q.notes, attachments: q.attachments,
@@ -191,6 +195,11 @@ function QuotationEditor({
     return stored && JSON.stringify(stored.form) !== JSON.stringify(initial) ? stored : null;
   });
   const save = useSaveQuotation();
+  const [repricing, setRepricing] = useState(false);
+  const rateBefore = useRef(0);
+  const currencyCodes = useCurrencyCodes(form.currency);
+  const rateStamp = useMasterList("currencies").data?.find((r) => r.code === form.currency)?.rate_updated_at;
+  const rateDate = typeof rateStamp === "string" ? dateTime(rateStamp) : "";
   const dirty = useMemo(() => JSON.stringify(form) !== JSON.stringify(initial), [form, initial]);
   const totals = useMemo(() => quoteTotals(form.lines), [form.lines]);
   const approval = useMemo(() => approvalCheck(form.lines), [form.lines]);
@@ -234,14 +243,36 @@ function QuotationEditor({
     }));
     clearErrors("customerId");
   };
-  const changeCurrency = (currency: Currency) => {
-    setForm((current) => ({
-      ...current,
-      currency,
-      exchangeRate: currency === "AED" ? 1 : lookups.exchangeRates[currency] ?? 1,
-      lines: current.lines.map((line) => ({ ...line, vatPct: currency === "AED" ? DEFAULT_VAT_PCT : line.vatPct })),
-    }));
-    clearErrors("exchangeRate");
+  /** Asks the server to move every line price from `fromRate` into `currency`. */
+  const reprice = async (currency: string, fromRate: number, toRate?: number) => {
+    const sent = form.lines;
+    const price = (v: number) => (Number.isFinite(v) ? v : null);
+    setRepricing(true);
+    try {
+      const result = await repriceLines({
+        fromRate, toCurrency: currency, toRate,
+        lines: sent.map((l) => ({ itemId: l.itemId ?? null, unitPrice: price(l.unitPrice), unitCost: price(l.unitCost) })),
+      });
+      setForm((current) => ({
+        ...current,
+        currency,
+        exchangeRate: result.exchangeRate,
+        lines: current.lines.map((line) => {
+          const moved = result.lines[sent.findIndex((l) => l.id === line.id)];
+          const vatPct = currency !== current.currency && currency === "AED" ? DEFAULT_VAT_PCT : line.vatPct;
+          return { ...line, vatPct, unitPrice: moved?.unitPrice ?? line.unitPrice, unitCost: moved?.unitCost ?? line.unitCost };
+        }),
+      }));
+      clearErrors("exchangeRate");
+    } catch (error) {
+      toast({ tone: "error", title: "Couldn’t convert prices", description: error instanceof Error ? error.message : undefined });
+    } finally {
+      setRepricing(false);
+    }
+  };
+  const changeCurrency = (currency: string) => {
+    const from = form.exchangeRate > 0 ? form.exchangeRate : lookups.exchangeRates[form.currency] ?? 1;
+    void reprice(currency, from);
   };
   const changeDate = (date: string) => {
     setForm((current) => ({
@@ -283,7 +314,7 @@ function QuotationEditor({
   }
 
   function handleSave(submit: boolean) {
-    if (save.isPending) return;
+    if (save.isPending || repricing) return;
     const data = validate(submit);
     if (!data) return;
     save.mutate(
@@ -451,6 +482,7 @@ function QuotationEditor({
               <Field label="Site location" htmlFor={fieldId("siteLocation")}>
                 <input {...a11y("siteLocation")} className="q-input" value={form.siteLocation} onChange={(event) => set("siteLocation", event.target.value)} placeholder="e.g. Dubai Investment Park 2" />
               </Field>
+              <GeographyFields form={form} set={(field, value) => set(field, value)} />
               <ClassificationFields idPrefix="qf" form={form} set={(field, value) => set(field, value)} />
               <Field label="Enquiry ref. (optional)" htmlFor={fieldId("enquiryRef")}>
                 <input {...a11y("enquiryRef")} className="q-input" value={form.enquiryRef} onChange={(event) => set("enquiryRef", event.target.value)} placeholder="e.g. EN-1090" />
@@ -466,14 +498,16 @@ function QuotationEditor({
               <Field label="Valid until" htmlFor={fieldId("validUntil")} error={err("validUntil")}>
                 <input {...a11y("validUntil")} type="date" className="q-input" min={form.date || undefined} value={form.validUntil} onChange={(event) => set("validUntil", event.target.value)} />
               </Field>
-              <Field label="Currency" htmlFor={fieldId("currency")} hint={form.currency !== "AED" ? "Changing currency doesn't convert prices already entered." : undefined}>
-                <select {...a11y("currency")} className="q-input" value={form.currency} onChange={(event) => changeCurrency(event.target.value as Currency)}>
-                  {currencies.map((currency) => <option key={currency}>{currency}</option>)}
+              <Field label="Currency" htmlFor={fieldId("currency")} hint={repricing ? "Converting prices…" : "Prices convert automatically when you change this."}>
+                <select {...a11y("currency")} className="q-input" value={form.currency} disabled={repricing} onChange={(event) => changeCurrency(event.target.value)}>
+                  {currencyCodes.map((currency) => <option key={currency}>{currency}</option>)}
                 </select>
               </Field>
               {form.currency !== "AED" && (
-                <Field label={`Exchange rate (AED per 1 ${form.currency})`} htmlFor={fieldId("exchangeRate")} error={err("exchangeRate")}>
-                  <input {...a11y("exchangeRate")} type="number" inputMode="decimal" step="0.0001" min="0" className="q-input q-num" value={show(form.exchangeRate)} onChange={(event) => set("exchangeRate", num(event.target.value))} />
+                <Field label={`Exchange rate (AED per 1 ${form.currency})`} htmlFor={fieldId("exchangeRate")} error={err("exchangeRate")} hint={rateDate ? `Master rate last updated ${rateDate}.` : undefined}>
+                  <input {...a11y("exchangeRate")} type="number" inputMode="decimal" step="0.0001" min="0" className="q-input q-num" value={show(form.exchangeRate)} onChange={(event) => set("exchangeRate", num(event.target.value))}
+                    onFocus={() => { rateBefore.current = form.exchangeRate; }}
+                    onBlur={() => { const from = rateBefore.current; if (from > 0 && form.exchangeRate > 0 && from !== form.exchangeRate) void reprice(form.currency, from, form.exchangeRate); }} />
                 </Field>
               )}
               <Field label="Payment terms" htmlFor={fieldId("paymentTerms")}>
