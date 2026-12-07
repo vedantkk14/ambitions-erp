@@ -9,7 +9,6 @@ VALIDITY_DAYS = 30
 EXPIRY_WARNING_DAYS = 7
 LOST_REASONS = ["Price", "Timeline", "Competitor", "Spec mismatch", "Other"]
 PRICE_BASES = ["Ex-works", "Delivered", "Supply & Install"]
-EXCHANGE_RATES = {"AED": 1, "SAR": 0.98, "OMR": 9.55, "USD": 3.6725}
 
 TERMS_TEMPLATES = [
     {
@@ -54,6 +53,11 @@ class Actor:
 
 def _round(value: Decimal) -> int:
     return int(value.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+
+def convert(amount: Decimal, from_rate: Decimal, to_rate: Decimal) -> Decimal:
+    """Convert between currencies using AED-per-unit rates, to 2 decimals."""
+    return (amount * from_rate / to_rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
 def line_totals(line) -> dict[str, int]:

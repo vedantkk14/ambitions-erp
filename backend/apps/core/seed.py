@@ -6,6 +6,8 @@ from django.conf import settings
 
 from apps.accounts.services import seed_development_users
 
+from .services import seed_masters
+
 ORDER = 0
 
 
@@ -18,4 +20,5 @@ def run(ctx):
         ctx.stdout.write(
             ctx.style.WARNING(f"New development users' password (shown once): {password}")
         )
+    counts["created"] += sum(seed_masters().values())
     return counts

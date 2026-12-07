@@ -12,6 +12,8 @@ from rest_framework.response import Response
 from apps.accounts.selectors import identity_name, salespeople
 from apps.catalog.selectors import list_items
 from apps.core.auth import HasPermission
+from apps.core.models import Country, Location, StateCounty
+from apps.core.selectors import currency_rates
 
 from . import quotation_services as services
 from . import rules, selectors
@@ -75,8 +77,11 @@ class QuotationWriteSerializer(serializers.Serializer):
     salespersonId = serializers.CharField(source="salesperson_id", max_length=40)
     date = serializers.DateField()
     validUntil = serializers.DateField(source="valid_until")
-    currency = serializers.ChoiceField(choices=list(rules.EXCHANGE_RATES))
-    exchangeRate = _decimal(places=6, low="0.000001", source="exchange_rate")
+    currency = serializers.CharField(min_length=3, max_length=3)
+    exchangeRate = _decimal(places=6, low="0.000001", source="exchange_rate", required=False)
+    siteCountryId = _optional(Country, "site_country")
+    siteStateId = _optional(StateCounty, "site_state")
+    issuingLocationId = _optional(Location, "issuing_location")
     priceBasis = serializers.ChoiceField(choices=rules.PRICE_BASES, source="price_basis")
     paymentTerms = _text("payment_terms", max_length=300)
     deliveryPeriod = _text("delivery_period", max_length=120)
@@ -97,7 +102,29 @@ class QuotationWriteSerializer(serializers.Serializer):
     def validate(self, attrs):
         if attrs["valid_until"] < attrs["date"]:
             raise serializers.ValidationError({"validUntil": ["Must be on or after the date."]})
+        state, country = attrs["site_state"], attrs["site_country"]
+        if state and (country is None or state.country_id != country.pk):
+            raise serializers.ValidationError(
+                {"siteStateId": ["Choose a state of the chosen country."]}
+            )
+        attrs["currency"] = attrs["currency"].upper()
+        attrs["exchange_rate"] = services.resolve_rate(
+            attrs["currency"], attrs.get("exchange_rate")
+        )
         return attrs
+
+
+class RepriceLineSerializer(serializers.Serializer):
+    itemId = serializers.CharField(allow_null=True, required=False)
+    unitPrice = _decimal(allow_null=True)
+    unitCost = _decimal(allow_null=True)
+
+
+class RepriceSerializer(serializers.Serializer):
+    fromRate = _decimal(places=6, low="0.000001")
+    toCurrency = serializers.CharField(min_length=3, max_length=3)
+    toRate = _decimal(places=6, low="0.000001", required=False, allow_null=True)
+    lines = RepriceLineSerializer(many=True)
 
 
 def _line(line):
@@ -146,6 +173,9 @@ def document(q):
         "validUntil": q.valid_until.isoformat(),
         "currency": q.currency,
         "exchangeRate": float(q.exchange_rate),
+        "siteCountryId": q.site_country_id,
+        "siteStateId": q.site_state_id,
+        "issuingLocationId": q.issuing_location_id,
         "priceBasis": q.price_basis,
         "paymentTerms": q.payment_terms,
         "deliveryPeriod": q.delivery_period,
@@ -228,6 +258,7 @@ class QuotationViewSet(viewsets.ViewSet):
             "quotation.view",
         ),
         "create": "quotation.create",
+        "reprice": "quotation.create",
         "update": "quotation.edit",
         "convertible": "quotation.convert",
         "link_order": "quotation.convert",
@@ -363,6 +394,28 @@ class QuotationViewSet(viewsets.ViewSet):
         )
         return Response(document(quote))
 
+    @extend_schema(request=RepriceSerializer, responses=_Doc)
+    @action(detail=False, methods=["post"])
+    def reprice(self, request):
+        ser = RepriceSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        data = ser.validated_data
+        result = services.reprice(
+            from_rate=data["fromRate"],
+            to_currency=data["toCurrency"].upper(),
+            to_rate=data.get("toRate"),
+            lines=data["lines"],
+        )
+        return Response(
+            {
+                "exchangeRate": float(result["exchangeRate"]),
+                "lines": [
+                    {k: None if v is None else float(v) for k, v in line.items()}
+                    for line in result["lines"]
+                ],
+            }
+        )
+
     @extend_schema(responses=_Doc)
     @action(detail=False, methods=["get"])
     def summary(self, request):
@@ -435,6 +488,6 @@ class QuotationViewSet(viewsets.ViewSet):
                     {"id": str(user.pk), "name": user.full_name or user.email}
                     for user in salespeople()
                 ],
-                "exchangeRates": rules.EXCHANGE_RATES,
+                "exchangeRates": {code: float(rate) for code, rate in currency_rates().items()},
             }
         )

@@ -27,7 +27,8 @@ import { DEFAULT_VAT_PCT, documentTotals, toMinor } from "../../lib/salesMath";
 import { APPROVAL_RULES } from "../../lib/quotationMath";
 import { creditCheck, salesOrderActions } from "../../lib/salesOrderRules";
 import { uid } from "../../lib/utils";
-import { currencies, type Currency, type Quotation, type QuotationLine } from "../../types/quotation";
+import { type Currency, type Quotation, type QuotationLine } from "../../types/quotation";
+import { useCurrencyCodes } from "../../hooks/useMasters";
 import {
   fulfilmentLabels,
   fulfilmentTypes,
@@ -213,6 +214,7 @@ function SalesOrderEditor({
   const storageKey = `ambitions-so-draft:${mode}:${order?.id ?? initialForm.quotationId ?? "new"}`;
   const [initial] = useState(initialForm);
   const [form, setForm] = useState(initial);
+  const currencyCodes = useCurrencyCodes(form.currency);
   const [errors, setErrors] = useState<Errors>({});
   const [conflict, setConflict] = useState(false);
   const [reason, setReason] = useState("");
@@ -668,7 +670,7 @@ function SalesOrderEditor({
               </Field>
               <Field label="Currency" htmlFor={fieldId("currency")} hint={amending || form.quotationId ? "Locked to the quotation or confirmed order." : form.currency !== "AED" ? "Changing currency doesn't convert prices already entered." : undefined}>
                 <select {...a11y("currency")} className="q-input" value={form.currency} disabled={amending || !!form.quotationId} onChange={(event) => changeCurrency(event.target.value as Currency)}>
-                  {currencies.map((currency) => <option key={currency}>{currency}</option>)}
+                  {currencyCodes.map((currency) => <option key={currency}>{currency}</option>)}
                 </select>
               </Field>
               {form.currency !== "AED" && (

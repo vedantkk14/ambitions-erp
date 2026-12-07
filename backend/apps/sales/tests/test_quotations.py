@@ -18,6 +18,9 @@ class QuotationApiTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         call_command("seed_dev", only="catalog,sales", verbosity=0)
+        from apps.core.services import seed_masters
+
+        seed_masters()
 
     def setUp(self):
         self.client = APIClient()

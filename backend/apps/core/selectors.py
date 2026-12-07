@@ -39,3 +39,11 @@ def lookup_usage(model, pk) -> dict:
                 }
             )
     return {"total": sum(u["count"] for u in used_in), "used_in": used_in}
+
+
+def currency_rates() -> dict:
+    """Active currencies as {code: AED per one unit}."""
+    from .models import Currency
+
+    rows = Currency.objects.filter(is_active=True).values_list("code", "rate_to_aed")
+    return dict(rows)

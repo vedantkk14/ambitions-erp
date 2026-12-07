@@ -60,3 +60,10 @@ export function useConversionMutations() {
 export function useUomConvert() {
   return useMutation({ mutationFn: ({ from, to, qty }: { from: string | number; to: string | number; qty: string }) => convertUom(from, to, qty) });
 }
+
+/** Active currency codes from the Currency master; `current` stays listed even if deactivated. */
+export function useCurrencyCodes(current?: string) {
+  const { data } = useMasterList("currencies", { activeOnly: true });
+  const codes = data?.map((r) => r.code) ?? ["AED"];
+  return current && !codes.includes(current) ? [...codes, current] : codes;
+}

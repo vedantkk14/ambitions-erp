@@ -12,9 +12,10 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.exceptions import PermissionDenied
 
+from . import seed_data
 from .auth import has_permission
 from .exceptions import DomainError, VersionConflict
-from .models import AuditLog, DocumentSequence
+from .models import AuditLog, Country, Currency, DocumentSequence, Location, StateCounty
 from .numbering import DOCUMENT_PREFIXES
 from .selectors import lookup_usage
 
@@ -346,3 +347,72 @@ def seed_lookups(model, rows: list[dict]) -> int:
         has_default = has_default or want_default
         created += 1
     return created
+
+
+@transaction.atomic
+def seed_masters() -> dict:
+    """Currencies, countries, states and locations."""
+    counts = {
+        "currencies": seed_lookups(
+            Currency,
+            [
+                {
+                    "code": code,
+                    "name": name,
+                    "symbol": symbol,
+                    "rate_to_aed": rate,
+                    "rate_updated_at": seed_data.RATES_AS_OF,
+                    "is_default": code == "AED",
+                    "is_system": code == "AED",
+                }
+                for code, name, symbol, rate in seed_data.CURRENCIES
+            ],
+        )
+    }
+    currencies = {c.code: c for c in Currency.objects.all()}
+    counts["countries"] = seed_lookups(
+        Country,
+        [
+            {
+                "code": code,
+                "name": name,
+                "capital": capital,
+                "dial_code": dial,
+                "internet_code": tld,
+                "currency": currencies.get(currency),
+                "is_default": code == "AE",
+            }
+            for code, name, capital, dial, tld, currency in seed_data.COUNTRIES
+        ],
+    )
+    countries = {c.code: c for c in Country.objects.all()}
+    counts["states"] = seed_lookups(
+        StateCounty,
+        [
+            {
+                "code": f"{code}-{name.replace(' ', '-')}",
+                "name": name,
+                "country": countries[code],
+                "is_default": name == "DUBAI",
+            }
+            for code, names in seed_data.STATES.items()
+            if code in countries
+            for name in names
+        ],
+    )
+    counts["locations"] = seed_lookups(
+        Location,
+        [
+            {
+                "code": code,
+                "name": name,
+                "location_type": kind,
+                "location_number": number,
+                "is_active": active,
+                "company_name": company,
+                "is_default": code == "DXB-ORG",
+            }
+            for code, name, kind, number, active, company in seed_data.LOCATIONS
+        ],
+    )
+    return counts

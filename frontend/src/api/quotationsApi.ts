@@ -62,3 +62,17 @@ export const linkQuotationToSalesOrder = async (quoteId: string, order: { id: st
 };
 /** The simulated concurrent edit only exists in the mock. */
 export const simulateExternalEdit = async (_id: string) => {};
+
+export interface RepriceRequest {
+  fromRate: number;
+  toCurrency: string;
+  /** Omit to use the Currency master's rate. */
+  toRate?: number;
+  lines: { itemId: string | null; unitPrice: number | null; unitCost: number | null }[];
+}
+export interface RepriceResult {
+  exchangeRate: number;
+  lines: { unitPrice: number | null; unitCost: number | null }[];
+}
+export const repriceLines = (body: RepriceRequest) =>
+  http<RepriceResult>(`${BASE}reprice/`, { method: "POST", body }).catch(readable);

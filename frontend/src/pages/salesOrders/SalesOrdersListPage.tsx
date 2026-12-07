@@ -18,7 +18,8 @@ import { addDays, dubaiToday, longDate, money } from "../../lib/formatters";
 import { cn } from "../../lib/utils";
 import { dispatchBlockReason } from "../../lib/salesOrderRules";
 import { PAGE_SIZE } from "../../api/salesOrders";
-import { currencies, type QuotationStatus } from "../../types/quotation";
+import { type QuotationStatus } from "../../types/quotation";
+import { useCurrencyCodes } from "../../hooks/useMasters";
 import {
   orderStatusGroupLabels,
   orderStatusGroups,
@@ -398,6 +399,7 @@ function SortHeader({ field, params, onSort, className }: { field: string; param
 function MoreFilters({ params, onApply }: { params: SalesOrderListParams; onApply: (values: Record<string, string | undefined>) => void }) {
   const [open, setOpen] = useState(false);
   const [cur, setCur] = useState(params.cur || "all");
+  const currencyCodes = useCurrencyCodes();
   const [project, setProject] = useState(params.project);
   useEffect(() => {
     if (!open) return;
@@ -419,7 +421,7 @@ function MoreFilters({ params, onApply }: { params: SalesOrderListParams; onAppl
             <SelectTrigger id="filter-cur"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All currencies</SelectItem>
-              {currencies.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+              {currencyCodes.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>

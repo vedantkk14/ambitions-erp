@@ -172,6 +172,6 @@ function Workspace() {
 }
 
 function masterPermission(key: MasterKey): string {
-  const model = { "item-types": "itemtype", "material-types": "materialtype", "storage-conditions": "storagecondition", uoms: "unitofmeasure", "enquiry-statuses": "enquirystatus", "enquiry-sectors": "enquirysector", "scopes-of-work": "scopeofwork", "job-types": "jobtype" }[key];
+  const model = { "item-types": "itemtype", "material-types": "materialtype", "storage-conditions": "storagecondition", uoms: "unitofmeasure", "enquiry-statuses": "enquirystatus", "enquiry-sectors": "enquirysector", "scopes-of-work": "scopeofwork", "job-types": "jobtype", countries: "country", states: "statecounty", currencies: "currency", locations: "location" }[key];
   return `${masterRegistry[key].module}.${model}.view`;
 }

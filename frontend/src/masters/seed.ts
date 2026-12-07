@@ -5,7 +5,35 @@ type Row = { code: string; name: string; default?: boolean; system?: boolean } &
 const r = (code: string, name: string, extra: Record<string, unknown> = {}): Row => ({ code, name, ...extra });
 const names = (rows: [string, string][]) => rows.map(([c, n]) => r(c, n));
 
+const aed = (code: string, name: string, symbol: string, rate: string, extra = {}) =>
+  r(code, name, { symbol, rate_to_aed: rate, ...extra });
+const country = (code: string, name: string, capital: string, dial_code: string, internet_code: string, currency: number, extra = {}) =>
+  r(code, name, { capital, dial_code, internet_code, currency, ...extra });
+// Mock ids are the row position, so `country`/`currency` refer to positions below.
+const states = (code: string, id: number, list: string[]) =>
+  list.map((name) => r(`${code}-${name.replaceAll(" ", "-")}`, name, { country: id, default: name === "DUBAI" }));
+
 export const masterSeed: Record<MasterKey, Row[]> = {
+  currencies: [
+    aed("AED", "UNITED ARAB EMIRATES DIRHAM", "د.إ", "1.000000", { default: true, system: true }),
+    aed("SAR", "SAUDI RIYAL", "﷼", "0.979333"), aed("NGN", "NIGERIAN NAIRA", "₦", "0.002693"),
+    aed("GHS", "GHANAIAN CEDI", "GH₵", "0.308442"), aed("INR", "INDIAN RUPEE", "₹", "0.039423"),
+    aed("USD", "US DOLLAR", "$", "3.672500"), aed("OMR", "OMANI RIAL", "ر.ع.", "9.551463"),
+  ],
+  countries: [
+    country("SA", "SAUDI ARABIA", "RIYADH", "+966", ".sa", 2), country("AE", "UAE", "Dubai", "+971", ".ae", 1, { default: true }),
+    country("GH", "GHANA", "Accra", "+233", ".GN", 4), country("NG", "NIGERIA", "Lagos", "+234", ".NG", 3),
+  ],
+  states: [
+    ...states("SA", 1, ["AL-JOUF", "AL-BAHA", "NAJRAN", "JAZAN", "NORTHERN BORDER", "HAYEL", "TABOUK", "ASEER", "EASTERN REGION", "AL-QASEEM", "AL-MADINAH", "MAKKAH", "AL-RIYADH"]),
+    ...states("AE", 2, ["DUBAI"]),
+    ...states("NG", 4, ["ZAMFARA", "YOBE", "TARABA", "SOKOTO", "RIVERS", "PLATEAU", "OSUN", "ONDO"]),
+  ],
+  locations: [
+    r("DXB-ORG", "Dubai", { location_type: "ORGANISATION", location_number: 1, default: true }),
+    r("DXB-STORE", "Dubai", { location_type: "STORE", location_number: 0, company_name: "AMBITIONS METAL PRODUCTS LLC", is_active: false }),
+    r("PNQ-ORG", "Pune", { location_type: "ORGANISATION", location_number: 1 }),
+  ],
   "item-types": [
     r("RAW_MATERIAL", "Raw Material", { is_stocked: true, can_purchase: true, can_sell: false, can_produce: false }),
     r("SEMI_FINISHED", "Semi-finished", { is_stocked: true, can_purchase: false, can_sell: false, can_produce: true }),

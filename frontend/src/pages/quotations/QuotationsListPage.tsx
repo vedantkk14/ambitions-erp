@@ -1,3 +1,4 @@
+import { useCurrencyCodes } from "../../hooks/useMasters";
 import { useEffect, useMemo, useState } from "react";
 import {
   flexRender,
@@ -25,7 +26,6 @@ import { go, replaceQuery, useHashRoute } from "../../lib/route";
 import { longDate, money } from "../../lib/formatters";
 import { PAGE_SIZE } from "../../api/quotations";
 import {
-  currencies,
   quotationStatuses,
   statusLabels,
   type Currency,
@@ -50,7 +50,7 @@ function readParams(query: URLSearchParams): QuotationListParams {
     sp: query.get("sp") ?? "",
     from: query.get("from") ?? "",
     to: query.get("to") ?? "",
-    cur: (currencies as readonly string[]).includes(cur) ? (cur as Currency) : "",
+    cur: /^[A-Z]{3}$/.test(cur) ? (cur as Currency) : "",
     sort: query.get("sort") ?? "-date",
     page: Math.max(1, Number.parseInt(query.get("page") ?? "1", 10) || 1),
   };
@@ -65,6 +65,7 @@ export function QuotationsListPage() {
   const lookups = useQuotationLookups();
   const action = useQuotationAction();
   const [search, setSearch] = useState(params.q);
+  const currencyCodes = useCurrencyCodes();
   useEffect(() => setSearch(params.q), [params.q]);
   useEffect(() => {
     if (search === params.q) return;
@@ -260,7 +261,7 @@ export function QuotationsListPage() {
               <label htmlFor="filter-cur">Currency</label>
               <select id="filter-cur" className="q-input" value={params.cur} onChange={(event) => setFilter({ cur: event.target.value })}>
                 <option value="">All</option>
-                {currencies.map((currency) => (
+                {currencyCodes.map((currency) => (
                   <option key={currency}>{currency}</option>
                 ))}
               </select>

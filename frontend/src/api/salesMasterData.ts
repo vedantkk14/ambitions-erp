@@ -4,7 +4,7 @@ import { masterSeedId, uomIdFromLegacy } from "../masters/adapters";
 // Shared mock master data for CRM & Sales (customers, items, rates, terms).
 // Replace with /api/customers/, /api/items/ … when Django is connected.
 
-export const exchangeRates: Record<Currency, number> = { AED: 1, SAR: 0.98, OMR: 9.55, USD: 3.6725 };
+export const exchangeRates: Record<Currency, number> = { AED: 1, SAR: 0.979333, OMR: 9.551463, USD: 3.6725, INR: 0.039423, NGN: 0.002693, GHS: 0.308442 };
 
 export const customers: Customer[] = [
   { id: "c-naboodah", name: "Al Naboodah Group Enterprises", country: "UAE", city: "Dubai", trn: "100234567800003", paymentTerms: "30 days from invoice", status: "active",

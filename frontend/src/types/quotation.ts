@@ -21,8 +21,8 @@ export const statusLabels: Record<QuotationStatus, string> = {
   expired: "Expired",
 };
 
-export const currencies = ["AED", "SAR", "OMR", "USD"] as const;
-export const currencySchema = z.enum(currencies);
+/** ISO code; the choices come from the Currency master. */
+export const currencySchema = z.string().length(3);
 export type Currency = z.infer<typeof currencySchema>;
 export const priceBases = ["Ex-works", "Delivered", "Supply & Install"] as const;
 export const lineSections = ["Supply", "Installation"] as const;
@@ -123,6 +123,9 @@ export const quotationFieldsSchema = z.object({
   sectorId: z.number().nullish(),
   jobTypeId: z.number().nullish(),
   scopeOfWorkId: z.number().nullish(),
+  issuingLocationId: z.number().nullish(),
+  siteCountryId: z.number().nullish(),
+  siteStateId: z.number().nullish(),
   salespersonId: z.string().min(1, "Choose a salesperson."),
   date: dateString,
   validUntil: dateString,
