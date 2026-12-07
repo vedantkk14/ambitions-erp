@@ -95,6 +95,7 @@ const sessions = Object.fromEntries(
     { id: roles[role].userId, name: userName(roles[role].userId), role },
   ]),
 ) as Record<Role, SessionUser>;
+export const currentUser = () => sessions[currentRole];
 export const can = (user: SessionUser, permission: Permission) =>
   roles[user.role].permissions.includes(permission);
 

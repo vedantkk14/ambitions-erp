@@ -129,6 +129,9 @@ select.q-input {
 .ql-total { grid-area: total; }
 .ql-extra { grid-row: auto; }
 .ql-actions { grid-area: actions; @apply flex justify-end; }
+.ql-spec-label {
+  @apply text-xs font-medium text-muted-foreground;
+}
 .ql-total-value {
   @apply flex h-11 items-center justify-end text-sm font-semibold;
 }
@@ -148,7 +151,8 @@ select.q-input {
       ".  spec spec spec spec section section section .";
   }
   .quote-lines-head {
-    @apply border-b border-border pb-2 text-[10px] font-medium text-muted-foreground;
+    display: grid;
+    @apply items-end border-b border-border pb-2 text-xs font-semibold text-muted-foreground;
     grid-template-areas: "no item uom qty price disc vat total actions";
   }
   .quote-line {

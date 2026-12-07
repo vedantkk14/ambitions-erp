@@ -30,11 +30,11 @@ import {
 } from "../lib/salesOrderRules";
 import { salespeople, userName, type SessionUser } from "../lib/permissions";
 import { customerAccounts, customers, exchangeRates, items } from "./salesMasterData";
+import { convertibleQuotation, getQuotationLookups, linkQuotationToSalesOrder } from "./quotationsClient";
+import { useMockMasters } from "./masters";
 import { availableNow, isStocked, releaseReservation, reserve } from "./inventoryMock";
 import {
   ApiError,
-  convertibleQuotation,
-  linkQuotationToSalesOrder,
   peekQuotation,
   salesOrderIdFor,
 } from "./quotations";
@@ -148,7 +148,7 @@ function buildSeed(seed: Seed, index: number, today: string): SalesOrder {
         return toOrderLine(
           {
             id: `${id}-l${lineIndex}`, itemId, description: item.name, specification: item.specification,
-            section: null, uom: item.uom, qty, unitPrice: fromAed(item.unitPrice, rate), discountPct: discount,
+            section: null, uom: item.uom, uomId: item.salesUomId ?? null, qty, unitPrice: fromAed(item.unitPrice, rate), discountPct: discount,
             vatPct: currency === "AED" ? DEFAULT_VAT_PCT : 0, unitCost: fromAed(item.unitCost, rate),
           },
           fulfilment,
@@ -162,7 +162,9 @@ function buildSeed(seed: Seed, index: number, today: string): SalesOrder {
     customerId, customerName: customer.name, contactId: quote?.contactId ?? customer.contacts[0]?.id ?? null,
     lpoNumber: seed.lpo ?? "", lpoDate: seed.lpo ? orderDate : "",
     lpoAttachment: seed.lpo ? { id: `${id}-lpo`, name: `${seed.lpo}.pdf`, size: 214_000 + index * 913 } : null,
-    projectName: quote?.projectName ?? seed.project ?? "", siteAddress: account.siteAddresses[seed.site ?? 0] ?? "",
+    projectName: quote?.projectName ?? seed.project ?? "",
+    sectorId: quote?.sectorId ?? null, jobTypeId: quote?.jobTypeId ?? null, scopeOfWorkId: quote?.scopeOfWorkId ?? null,
+    siteAddress: account.siteAddresses[seed.site ?? 0] ?? "",
     orderDate, deliveryDate: addDays(orderDate, seed.deliverIn),
     salespersonId: sp, salespersonName: userName(sp), currency, exchangeRate: rate,
     paymentTerms: quote?.paymentTerms ?? customer.paymentTerms,
@@ -439,10 +441,13 @@ export async function getSalesOrder(id: string) {
 
 export async function getSalesOrderLookups() {
   await delay(200);
+  // Real mode: customers and items are the database ones; credit figures stay mock until accounts exist.
+  const live = useMockMasters ? null : await getQuotationLookups();
+  const noAccount = { type: "private" as const, creditLimit: 0, outstanding: 0, overdue: 0, siteAddresses: [] };
   return salesOrderLookupsSchema.parse(
     clone({
-      customers: customers.map((c) => ({ ...c, ...customerAccounts[c.id] })),
-      items,
+      customers: (live?.customers ?? customers).map((c) => ({ ...c, ...(customerAccounts[c.id] ?? noAccount) })),
+      items: live?.items ?? items,
       salespeople,
       exchangeRates,
     }),
@@ -489,7 +494,7 @@ export async function saveSalesOrder(input: {
     return out(order);
   }
   if (form.quotationId) {
-    const quote = convertibleQuotation(form.quotationId);
+    const quote = await convertibleQuotation(form.quotationId);
     if (form.quotationRevision !== null && quote.revision !== form.quotationRevision)
       throw new ApiError(409, `${quote.number} has a newer revision (Rev ${quote.revision}). Reload the order from it.`, "quotation_revised", { quotationId: quote.id, revision: quote.revision });
   }
@@ -512,7 +517,7 @@ export async function saveSalesOrder(input: {
   }
   log(order, input.user.name, form.quotationId ? `Created from ${form.quotationNumber} Rev ${form.quotationRevision}` : "Created sales order");
   db.orders.unshift(order);
-  if (form.quotationId) linkQuotationToSalesOrder(form.quotationId, order, input.user.name);
+  if (form.quotationId) await linkQuotationToSalesOrder(form.quotationId, order, input.user.name);
   if (input.confirm) confirm(order, input.user);
   touch(order);
   return out(order);
@@ -642,7 +647,7 @@ export async function salesOrderAction(
 /** Builds an order form from the quote's latest revision. Totals match the quote exactly. */
 export async function getOrderPrefillFromQuotation(quotationId: string) {
   await delay();
-  const quote = convertibleQuotation(quotationId);
+  const quote = await convertibleQuotation(quotationId);
   return {
     quote,
     lines: quote.lines.map((line) => toOrderLine({ ...line, id: nextId("line") })),

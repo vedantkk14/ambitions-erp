@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import environ
+from corsheaders.defaults import default_headers
 from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parents[2]
@@ -106,6 +107,10 @@ SPECTACULAR_SETTINGS = {
     "COMPONENT_SPLIT_REQUEST": True,
 }
 CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=["http://localhost:5173"])
+
+# Dev/test only: trust the web client's role switcher until login exists.
+DEV_ACTOR_HEADERS = False
+CORS_ALLOW_HEADERS = [*default_headers, "x-dev-user", "x-dev-role"]
 
 LOGGING = {
     "version": 1,

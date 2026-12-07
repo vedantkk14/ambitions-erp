@@ -34,3 +34,17 @@ Backend: `cd backend`; activate .venv; run `ruff check .`, `ruff format --check 
 `python manage.py spectacular --validate --fail-on-warn --file schema.yml`, and `pytest`.
 PostgreSQL is required via DATABASE_URL; do not add a SQLite fallback.
 Frontend: `cd frontend`; run `npm ci`, `npm run build`, and `npm test`.
+
+## Masters (TODO: team review)
+
+Lookup/master tables (item types, UOMs, enquiry statuses, ...) subclass `core.models.LookupBase`
+and are exposed with `core.viewsets.make_lookup_viewset` under `/api/v1/<module>/masters/<key>/`.
+Add a new master by writing a model, a serializer and one registered viewset; do not copy code.
+
+- Every FK to a master uses `on_delete=models.PROTECT`. Never CASCADE or SET_NULL.
+- Write masters only through `core.services` (create/update/set_active/set_default/reorder/delete);
+  other apps read them through `<app>/selectors.py`.
+- Code is case-insensitive unique and locked once any record uses it. Exactly one default per master.
+- System records (`is_system`) cannot be deleted or deactivated, nor change code (or `stage`).
+- Never branch on a master's name in code: use `code`, or `stage` for enquiry statuses.
+- `python manage.py seed_masters` is idempotent; add new seed rows in the app's `services.py`.

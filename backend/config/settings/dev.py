@@ -3,6 +3,7 @@
 from .base import *  # noqa: F403
 from .base import REST_FRAMEWORK
 
+DEV_ACTOR_HEADERS = True
 DEBUG = True
 REST_FRAMEWORK = {
     **REST_FRAMEWORK,

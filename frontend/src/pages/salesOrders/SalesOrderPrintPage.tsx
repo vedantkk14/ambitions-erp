@@ -1,4 +1,5 @@
 import { CardSkeleton, DataState } from "../../components/ui/async-state";
+import { ClassificationPrintLine } from "../../components/masters/SalesClassification";
 import { PrintSheet } from "../../components/sales/PrintSheet";
 import { useSalesOrder, useSalesOrderLookups } from "../../hooks/useSalesOrders";
 import { go } from "../../lib/route";
@@ -45,6 +46,7 @@ export function SalesOrderPrintPage({ id }: { id: string }) {
           <p className={label}>Project & delivery</p>
           <p className="mt-1 font-semibold">{o.projectName || "—"}</p>
           {o.siteAddress && <p>Deliver to: {o.siteAddress}</p>}
+          <ClassificationPrintLine value={o} />
           {o.quotationNumber && <p>Ref: {o.quotationNumber} Rev {o.quotationRevision}</p>}
           <p>Currency: {o.currency}</p>
         </>

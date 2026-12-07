@@ -3,6 +3,9 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { ArrowDown, ArrowUp, Copy, Ellipsis, Plus, Trash2 } from "lucide-react";
 import { Button } from "../ui/button";
 import { Combobox } from "../ui/combobox";
+import { MasterSelect } from "../masters/MasterSelect";
+import { useMasterList } from "../../hooks/useMasters";
+import { uomIdFromLegacy } from "../../masters/adapters";
 import { money } from "../../lib/formatters";
 import { fromAed, lineTotals } from "../../lib/salesMath";
 import { cn, uid } from "../../lib/utils";
@@ -107,17 +110,30 @@ export function LineItemsEditor<T extends QuotationLine>({
       return next;
     });
   };
+  // Only items whose item type is sellable can be quoted or ordered.
+  const itemTypes = useMasterList("item-types").data;
+  const materials = useMasterList("material-types").data;
+  const uoms = useMasterList("uoms").data;
+  const sellable = itemTypes
+    ? items.filter((item) => item.itemTypeId == null || itemTypes.find((t) => t.id === item.itemTypeId)?.can_sell === true)
+    : items;
   const pickItem = (line: T, item: CatalogItem) => {
     const rate = currency === "AED" ? 1 : exchangeRate;
+    const uomId = item.salesUomId ?? uomIdFromLegacy(item.uom);
     setLine(line.id, {
       itemId: item.id,
       description: item.name,
       specification: item.specification,
-      uom: item.uom,
+      uomId,
+      uom: String(uoms?.find((u) => u.id === uomId)?.symbol ?? item.uom),
       unitPrice: fromAed(item.unitPrice, rate),
       unitCost: fromAed(item.unitCost, rate),
       ...onPickItem?.(line, item),
     } as Partial<T>);
+  };
+  const materialOf = (line: T) => {
+    const item = items.find((i) => i.id === line.itemId);
+    return item?.materialTypeId == null ? "" : (materials?.find((m) => m.id === item.materialTypeId)?.name ?? "");
   };
   const num = (value: string) => (value === "" ? Number.NaN : Number(value));
   const show = (value: number) => (Number.isFinite(value) ? value : "");
@@ -136,8 +152,8 @@ export function LineItemsEditor<T extends QuotationLine>({
       </div>
       {err("lines") && <p className="q-error mb-3" role="alert">{err("lines")}</p>}
       <div className="quote-lines-head" aria-hidden="true">
-        <span>#</span><span>Item</span><span>UOM</span><span className="text-right">Qty</span>
-        <span className="text-right">Unit price</span><span className="text-right">Disc. %</span>
+        <span>#</span><span>Item *</span><span>Unit *</span><span className="text-right">Quantity *</span>
+        <span className="text-right">Price ({currency})</span><span className="text-right">Discount %</span>
         <span className="text-right">VAT %</span><span className="text-right">Line total</span><span />
       </div>
       {lines.map((line, index) => {
@@ -162,7 +178,7 @@ export function LineItemsEditor<T extends QuotationLine>({
               <label className="ql-label" htmlFor={lineFieldId(`lines.${line.id}.item`)}>Item</label>
               <Combobox
                 id={lineFieldId(`lines.${line.id}.item`)}
-                items={items}
+                items={sellable}
                 value={line.itemId}
                 getKey={(item) => item.id}
                 getLabel={(item) => item.name}
@@ -170,7 +186,10 @@ export function LineItemsEditor<T extends QuotationLine>({
                 renderItem={(item) => (
                   <>
                     <span className="font-medium">{item.name}</span>
-                    <span className="text-xs text-muted-foreground">{item.code} · AED {item.unitPrice} / {item.uom}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {item.code} · AED {item.unitPrice} / {String(uoms?.find((u) => u.id === item.salesUomId)?.symbol ?? item.uom)}
+                      {materials?.find((m) => m.id === item.materialTypeId) ? ` · ${materials.find((m) => m.id === item.materialTypeId)?.name}` : ""}
+                    </span>
                   </>
                 )}
                 onChange={(item) => pickItem(line, item)}
@@ -182,15 +201,16 @@ export function LineItemsEditor<T extends QuotationLine>({
               {err(p("description")) && <p id={`${lineFieldId(p("description"))}-error`} className="q-error">{err(p("description"))}</p>}
             </div>
             <div className="ql-spec q-field">
-              <label className="ql-label" htmlFor={lineFieldId(p("specification"))}>Specification</label>
+              <label className="ql-spec-label" htmlFor={lineFieldId(p("specification"))}>Specification (printed on the quotation)</label>
               <textarea
                 id={lineFieldId(p("specification"))}
                 rows={1}
                 className="q-input !min-h-11 text-xs"
                 value={line.specification}
-                placeholder="Specification shown on the document"
+                placeholder="Filled in when you pick an item; you can edit it"
                 onChange={(event) => setLine(line.id, { specification: event.target.value } as Partial<T>)}
               />
+              {materialOf(line) && <p className="q-hint">Material: {materialOf(line)}</p>}
             </div>
             {useSections && (
               <div className="ql-section q-field">
@@ -200,7 +220,20 @@ export function LineItemsEditor<T extends QuotationLine>({
                 </select>
               </div>
             )}
-            <LineCell area="ql-uom" label="UOM" path={p("uom")} error={err(p("uom"))} text value={line.uom} onChange={(uom) => setLine(line.id, { uom } as Partial<T>)} />
+            <div className="ql-uom q-field">
+              <label className="ql-label" htmlFor={lineFieldId(p("uom"))}>UOM</label>
+              <MasterSelect
+                masterKey="uoms"
+                id={lineFieldId(p("uom"))}
+                value={line.uomId ?? (line.uom ? uomIdFromLegacy(line.uom) : null)}
+                onChange={(id, record) => setLine(line.id, { uomId: id, uom: record ? String(record.symbol ?? record.code) : "" } as Partial<T>)}
+                disabled={!!lock.deleteLocked}
+                invalid={!!err(p("uom"))}
+                describedBy={err(p("uom")) ? `${lineFieldId(p("uom"))}-error` : undefined}
+                placeholder="Unit"
+              />
+              {err(p("uom")) && <p id={`${lineFieldId(p("uom"))}-error`} className="q-error">{err(p("uom"))}</p>}
+            </div>
             <LineCell area="ql-qty" label="Qty" path={p("qty")} error={err(p("qty"))} step="0.001" min={lock.minQty ? String(lock.minQty) : "0"} value={show(line.qty)} onChange={(value) => setLine(line.id, { qty: num(value) } as Partial<T>)} />
             <LineCell area="ql-price" label="Unit price" path={p("unitPrice")} error={err(p("unitPrice"))} step="0.01" disabled={lock.priceLocked} value={show(line.unitPrice)} onChange={(value) => setLine(line.id, { unitPrice: num(value) } as Partial<T>)} />
             <LineCell area="ql-disc" label="Discount %" path={p("discountPct")} error={err(p("discountPct"))} step="0.01" max="100" disabled={lock.priceLocked} value={show(line.discountPct)} onChange={(value) => setLine(line.id, { discountPct: num(value) } as Partial<T>)} />
@@ -273,6 +306,7 @@ function LineCell({
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
         title={error}
+        onFocus={text ? undefined : (event) => event.target.select()}
         onChange={(event) => onChange(event.target.value)}
       />
       {error && <p id={`${id}-error`} className="q-error">{error}</p>}

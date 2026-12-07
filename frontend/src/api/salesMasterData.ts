@@ -1,4 +1,5 @@
 import type { CatalogItem, Currency, Customer } from "../types/quotation";
+import { masterSeedId, uomIdFromLegacy } from "../masters/adapters";
 
 // Shared mock master data for CRM & Sales (customers, items, rates, terms).
 // Replace with /api/customers/, /api/items/ … when Django is connected.
@@ -32,7 +33,7 @@ export const customers: Customer[] = [
     contacts: [{ id: "p13", name: "Anil Kumar", email: "anil@example.ae", phone: "+971 6 555 0101" }] },
 ];
 
-export const items: CatalogItem[] = [
+const baseItems: CatalogItem[] = [
   { id: "i-clf24", code: "CLF-24", name: "Chain link fence 2.4 m", specification: "PVC-coated green, 50×50 mm mesh, 4 mm wire, line posts every 3 m", uom: "m", unitPrice: 42, unitCost: 31 },
   { id: "i-clf30", code: "CLF-30", name: "Chain link fence 3.0 m", specification: "Hot-dip galvanized, 50×50 mm mesh, 4 mm wire, 3 strands barbed wire", uom: "m", unitPrice: 55, unitCost: 40 },
   { id: "i-wmp20", code: "WMP-20", name: "Welded mesh panel 2.0 × 2.5 m", specification: "Galvanized, 75×12.5 mm aperture, 4 mm wire, V-folds", uom: "pcs", unitPrice: 185, unitCost: 128 },
@@ -48,6 +49,30 @@ export const items: CatalogItem[] = [
   { id: "i-ins-gte", code: "INS-GTE", name: "Installation – gate", specification: "Setting out, foundations and commissioning", uom: "set", unitPrice: 2400, unitCost: 1500 },
   { id: "i-ftg", code: "CIV-FTG", name: "Concrete footing for posts", specification: "C25 concrete, 400×400×600 mm", uom: "nos", unitPrice: 65, unitCost: 44 },
 ];
+
+/** [item type code, material type code | null, storage condition code | null] per item code. */
+const itemMasters: Record<string, [string, string | null, string | null]> = {
+  "CLF-24": ["FINISHED_GOOD", "PVC_STEEL", "OUTDOOR_YARD"], "CLF-30": ["FINISHED_GOOD", "GI", "OUTDOOR_YARD"],
+  "WMP-20": ["FINISHED_GOOD", "GI", "STACK_LIMIT"], "WMP-358": ["FINISHED_GOOD", "MS", "STACK_LIMIT"],
+  "PAL-24": ["FINISHED_GOOD", "GI", "OUTDOOR_YARD"], "GAB-211": ["FINISHED_GOOD", "GI", "OUTDOOR_YARD"],
+  "GAB-M": ["FINISHED_GOOD", "GI", "OUTDOOR_YARD"], "GTE-SLD8": ["FINISHED_GOOD", "GI", "INDOOR"],
+  "GTE-SW4": ["FINISHED_GOOD", "GI", "INDOOR"], "GTX-200": ["FINISHED_GOOD", "PP", "NO_SUN"],
+  "GGD-40": ["FINISHED_GOOD", "HDPE", "NO_SUN"], "INS-CLF": ["SERVICE", null, null],
+  "INS-GTE": ["SERVICE", null, null], "CIV-FTG": ["FINISHED_GOOD", "CONCRETE", "OUTDOOR_YARD"],
+};
+// Legacy names ("m", "pcs", …) are mapped to UOM master ids in one place: masters/adapters.ts.
+export const items: CatalogItem[] = baseItems.map((item) => {
+  const [type, material, storage] = itemMasters[item.code] ?? ["FINISHED_GOOD", null, null];
+  const uomId = uomIdFromLegacy(item.uom);
+  return {
+    ...item,
+    itemTypeId: masterSeedId("item-types", type),
+    materialTypeId: material ? masterSeedId("material-types", material) : null,
+    storageConditionId: storage ? masterSeedId("storage-conditions", storage) : null,
+    baseUomId: uomId,
+    salesUomId: uomId,
+  };
+});
 
 export const termsTemplates = [
   { id: "standard", name: "Standard supply",

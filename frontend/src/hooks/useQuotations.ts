@@ -4,7 +4,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import * as api from "../api/quotations";
+import * as api from "../api/quotationsClient";
 import type { QuotationListParams } from "../types/quotation";
 
 export const quotationKeys = {
@@ -40,7 +40,8 @@ export const useQuotationLookups = () =>
   useQuery({
     queryKey: quotationKeys.lookups,
     queryFn: api.getQuotationLookups,
-    staleTime: Infinity,
+    // Items are managed under Master Data, so refetch when a form is opened again.
+    staleTime: 0,
   });
 
 export function useSaveQuotation() {

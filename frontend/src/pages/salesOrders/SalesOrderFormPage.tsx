@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { ClassificationFields } from "../../components/masters/SalesClassification";
 import { ArrowLeft, Check, CheckCircle2, Paperclip, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "../../components/ui/button";
@@ -47,14 +48,14 @@ const fieldId = (path: string) => `sof-${path.replace(/\./g, "-")}`;
 
 function newLine(section: QuotationLine["section"]): SalesOrderLine {
   return {
-    id: uid("line"), itemId: null, description: "", specification: "", section, uom: "", qty: 1, unitPrice: 0,
+    id: uid("line"), itemId: null, description: "", specification: "", section, uom: "", uomId: null, qty: 1, unitPrice: 0,
     discountPct: 0, vatPct: DEFAULT_VAT_PCT, unitCost: 0, fulfilment: "stock", reserved: 0, produced: 0, dispatched: 0, invoiced: 0,
   };
 }
 function blankForm(user: SessionUser, lookups: SalesOrderLookups): SalesOrderForm {
   const today = dubaiToday();
   return {
-    customerId: "", contactId: null, lpoNumber: "", lpoDate: "", lpoAttachment: null, projectName: "", siteAddress: "",
+    customerId: "", contactId: null, lpoNumber: "", lpoDate: "", lpoAttachment: null, projectName: "", sectorId: null, jobTypeId: null, scopeOfWorkId: null, siteAddress: "",
     orderDate: today, deliveryDate: addDays(today, DEFAULT_LEAD_DAYS),
     salespersonId: lookups.salespeople.some((p) => p.id === user.id) ? user.id : "",
     currency: "AED", exchangeRate: 1, paymentTerms: "", advanceType: "percent", advanceValue: 0, notes: "",
@@ -66,7 +67,8 @@ function formFromQuote(quote: Quotation, lines: SalesOrderLine[], lookups: Sales
   const customer = lookups.customers.find((c) => c.id === quote.customerId);
   return {
     customerId: quote.customerId, contactId: quote.contactId, lpoNumber: "", lpoDate: "", lpoAttachment: null,
-    projectName: quote.projectName, siteAddress: customer?.siteAddresses[0] ?? quote.siteLocation,
+    projectName: quote.projectName, sectorId: quote.sectorId ?? null, jobTypeId: quote.jobTypeId ?? null,
+    scopeOfWorkId: quote.scopeOfWorkId ?? null, siteAddress: customer?.siteAddresses[0] ?? quote.siteLocation,
     orderDate: today, deliveryDate: addDays(today, DEFAULT_LEAD_DAYS), salespersonId: quote.salespersonId,
     currency: quote.currency, exchangeRate: quote.exchangeRate, paymentTerms: quote.paymentTerms,
     advanceType: "percent", advanceValue: 0, notes: "", useSections: quote.useSections, lines, attachments: [],
@@ -76,7 +78,8 @@ function formFromQuote(quote: Quotation, lines: SalesOrderLine[], lookups: Sales
 function formFromOrder(o: SalesOrder): SalesOrderForm {
   return {
     customerId: o.customerId, contactId: o.contactId, lpoNumber: o.lpoNumber, lpoDate: o.lpoDate, lpoAttachment: o.lpoAttachment,
-    projectName: o.projectName, siteAddress: o.siteAddress, orderDate: o.orderDate, deliveryDate: o.deliveryDate,
+    projectName: o.projectName, sectorId: o.sectorId, jobTypeId: o.jobTypeId, scopeOfWorkId: o.scopeOfWorkId,
+    siteAddress: o.siteAddress, orderDate: o.orderDate, deliveryDate: o.deliveryDate,
     salespersonId: o.salespersonId, currency: o.currency, exchangeRate: o.exchangeRate, paymentTerms: o.paymentTerms,
     advanceType: o.advanceType, advanceValue: o.advanceValue, notes: o.notes, useSections: o.useSections, lines: o.lines,
     attachments: o.attachments, quotationId: o.quotationId, quotationNumber: o.quotationNumber, quotationRevision: o.quotationRevision,
@@ -646,6 +649,7 @@ function SalesOrderEditor({
               <Field label="Project name" htmlFor={fieldId("projectName")}>
                 <input {...a11y("projectName")} className="q-input" value={form.projectName} onChange={(event) => set("projectName", event.target.value)} placeholder="e.g. DIP Phase 3 perimeter" />
               </Field>
+              <ClassificationFields idPrefix="sof" form={form} set={(field, value) => set(field, value)} />
               <Field label="Delivery site" htmlFor={fieldId("siteAddress")}>
                 {siteOptions.length ? (
                   <select {...a11y("siteAddress")} className="q-input" value={form.siteAddress} onChange={(event) => set("siteAddress", event.target.value)}>

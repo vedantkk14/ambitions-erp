@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { ClassificationRows } from "../../components/masters/SalesClassification";
 import * as Tabs from "@radix-ui/react-tabs";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
@@ -284,6 +285,7 @@ function OrderView({ order, lookups }: { order: SalesOrder; lookups: SalesOrderL
                 <h2 id="so-info-title" className="mb-2 text-sm font-semibold">Order details</h2>
                 <dl className="details-list">
                   <div><dt>Project</dt><dd>{order.projectName || "—"}</dd></div>
+                  <ClassificationRows value={order} />
                   <div><dt>LPO</dt><dd>{order.lpoNumber ? `${order.lpoNumber}${order.lpoDate ? ` · ${longDate(order.lpoDate)}` : ""}` : <span className="text-muted-foreground">Not received</span>}</dd></div>
                   <div>
                     <dt>Quotation</dt>
