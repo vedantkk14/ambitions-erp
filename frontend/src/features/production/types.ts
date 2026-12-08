@@ -108,6 +108,9 @@ export interface SeriesResponse {
 export interface WoRef { id: string; no: string; product: string; unit: Unit; plannedQty: number; producedQty: number }
 
 export interface MachineSnapshot {
+  recordedStatus?: string;
+  /** Master status has no telemetry feed until execution/output milestones. */
+  telemetryAvailable?: boolean;
   id: string;
   name: string;
   family: Family;
@@ -196,3 +199,31 @@ export interface AttentionItem {
 export interface AttentionResponse { asOf: string; items: AttentionItem[] }
 
 export interface FloorStatus { asOf: string; floor: number; onTrack: number; behind: number }
+
+/* Milestone A: API quantities remain decimal strings. revision is the engineering version;
+   version is the core optimistic concurrency token. */
+export type ProductionEntity = "work-centres" | "machines" | "operators" | "shifts" | "calendars" | "holidays" | "reason-codes" | "routings" | "routing-operations" | "boms" | "bom-lines";
+export type MachineStatus = "AVAILABLE" | "RUNNING" | "IDLE" | "BREAKDOWN" | "MAINTENANCE" | "RETIRED";
+export interface ProductionRecord {
+  id: number; version: number; is_active: boolean; created_at: string; updated_at: string;
+  code?: string; name?: string; full_name?: string; employee_code?: string;
+  item?: number; revision?: number; status?: string; work_centre?: number;
+  machine_type?: string; capacity_per_hour?: string | null; capacity_uom?: number | null;
+  quantity?: string; qty_base?: string; base_quantity?: string; base_uom?: number;
+  bom?: number; routing?: number | null; sequence?: number; component?: number;
+  [key: string]: unknown;
+}
+export interface ProductionRequirement {
+  item_id: number; item_code: string; qty_base: string; uom_id: number;
+  operation_sequence: number | null; level: number; path: number[];
+}
+export interface MachineLog extends ProductionRecord {
+  from_status: string; to_status: string; note: string; reason: number | null;
+  started_at: string; ended_at: string | null;
+}
+export interface ProductionField {
+  key: string; label: string; type?: "text" | "number" | "time" | "date" | "bool" | "select" | "multi";
+  required?: boolean; options?: { value: string | number; label: string }[];
+  source?: ProductionEntity | "uoms" | "locations" | "items" | "components" | "operations";
+  default?: string | number | boolean | number[];
+}
