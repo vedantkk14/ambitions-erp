@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { useIsFetching } from "@tanstack/react-query";
+import { useIsFetching, useQuery } from "@tanstack/react-query";
 import { RotateCw, SlidersHorizontal, X } from "lucide-react";
 import { Modal } from "../../../components/ui/dialog";
 import { Button } from "../../../components/ui/button";
@@ -11,6 +11,13 @@ import { famLabel } from "../components";
 import { businessDay, fmtTime, RANGE_KEYS } from "../lib/production";
 import { t, type I18nKey } from "../i18n";
 import { FAMILIES, type ProdFilters } from "../types";
+import { useMockProduction } from "../api/engineering";
+import { realMachines } from "../api/machines";
+
+function useMachineOptions() {
+  const query = useQuery({ queryKey: ["production", "machine-options"], queryFn: () => realMachines({}), enabled: !useMockProduction, staleTime: 30_000 });
+  return useMockProduction ? MACHINE_OPTIONS : query.data?.results ?? [];
+}
 
 type Patch = Record<string, string | null | undefined>;
 
@@ -23,6 +30,7 @@ export function FilterBar({ filters, setFilters, updatedAt, onRefresh, now }: {
   now: number;
 }) {
   const mobile = useIsMobile();
+  const machineOptions = useMachineOptions();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const fetching = useIsFetching({ queryKey: ["production"] }) > 0;
@@ -43,7 +51,7 @@ export function FilterBar({ filters, setFilters, updatedAt, onRefresh, now }: {
   const summary = [
     rangeLabel(filters),
     filters.shift === "all" ? null : t(`prd.shift.${filters.shift}` as I18nKey),
-    filters.line ? MACHINE_OPTIONS.find((m) => m.id === filters.line)?.name : filters.family ? famLabel(filters.family) : null,
+    filters.line ? machineOptions.find((m) => m.id === filters.line)?.name : filters.family ? famLabel(filters.family) : null,
   ].filter(Boolean).join(" · ");
 
   const updated = (
@@ -94,7 +102,7 @@ export function rangeLabel(f: ProdFilters) {
 
 function Controls({ filters, setFilters, now, stacked }: { filters: ProdFilters; setFilters: (p: Patch) => void; now: number; stacked?: boolean }) {
   const today = businessDay(now);
-  const lines = MACHINE_OPTIONS.filter((m) => !filters.family || m.family === filters.family);
+  const lines = useMachineOptions().filter((m) => !filters.family || m.family === filters.family);
   return (
     <div className={cn("prd-controls", stacked && "is-stacked")}>
       <div className="prd-field">

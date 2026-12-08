@@ -21,7 +21,7 @@ import { ItemsPage } from "./pages/ItemsPage";
 import { masterRegistry, isMasterKey, type MasterKey } from "./masters/registry";
 import { ProcurementRouter } from "./features/procurement/ProcurementRouter";
 import { InventoryRouter } from "./features/inventory/InventoryRouter";
-import { ProductionDashboard } from "./features/production/ProductionDashboard";
+import { ProductionRouter } from "./features/production/ProductionRouter";
 import { QuotationsModule } from "./pages/quotations/QuotationsModule";
 import { SalesOrdersModule } from "./pages/salesOrders/SalesOrdersModule";
 import { Toaster } from "./components/ui/toast";
@@ -138,8 +138,8 @@ function Workspace() {
           <ModulePage key={active} module={active as Exclude<Module, "Dashboard">} onAction={setAction} />
         ) : active.startsWith("inventory/") ? (
           <InventoryRouter />
-        ) : active === "production/dashboard" ? (
-          <ProductionDashboard />
+        ) : active.startsWith("production/") ? (
+          <ProductionRouter />
         ) : active.startsWith("procurement/") ? (
           <ProcurementRouter />
         ) : active === "crm/quotations" || active.startsWith("crm/quotations/") ? (

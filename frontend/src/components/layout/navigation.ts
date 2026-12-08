@@ -28,6 +28,11 @@ export const navigationGroups: NavigationGroup[] = [
   ] }] },
   { label: "Production", icon: Factory, sections: [{ items: [
     { label: "Production Dashboard", path: "production/dashboard", icon: LayoutGrid },
+    ...[
+      ["Work Centres", "work-centres"], ["Machines", "machines"], ["Operators", "operators"],
+      ["Shifts & Calendar", "shifts"], ["Reason Codes", "reason-codes"],
+      ["Routings", "routings"], ["BOMs", "boms"],
+    ].map(([label, slug]) => ({ label, path: `production/${slug}`, icon: Wrench })),
   ] }] },
   { label: "Master Data", icon: Database, sections: [
     { label: "Material & Inventory Masters", items: [
