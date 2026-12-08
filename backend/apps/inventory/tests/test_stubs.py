@@ -5,6 +5,7 @@ import pytest
 from apps.catalog import services as catalog_services
 from apps.catalog.models import Item, ItemType, UnitOfMeasure
 from apps.core.exceptions import DomainError
+from apps.core.models import Location
 from apps.inventory import selectors, services
 
 pytestmark = pytest.mark.django_db
@@ -14,7 +15,7 @@ pytestmark = pytest.mark.django_db
 def item():
     catalog_services.seed_masters()
     uom = UnitOfMeasure.objects.first()
-    return Item.objects.create(
+    item = Item.objects.create(
         ref="it_stub",
         code="STUB-1",
         name="Stub item",
@@ -22,6 +23,15 @@ def item():
         base_uom=uom,
         sales_uom=uom,
     )
+    services.post_movement(
+        item=item,
+        location=Location.objects.get(code="YARD"),
+        qty=Decimal("1000"),
+        movement_type="OPENING",
+        source_type="TEST",
+        source_id="T",
+    )
+    return item
 
 
 def reserve(item, qty, **extra):

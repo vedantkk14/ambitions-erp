@@ -59,7 +59,8 @@ const locationFields: ExtraField[] = [
     name: "location_type", label: "Location type", type: "select", required: true, default: "ORGANISATION",
     options: [
       { value: "ORGANISATION", label: "ORGANISATION" }, { value: "STORE", label: "STORE" },
-      { value: "WAREHOUSE", label: "WAREHOUSE" },
+      { value: "WAREHOUSE", label: "WAREHOUSE" }, { value: "QC_HOLD", label: "QC_HOLD" },
+      { value: "WIP", label: "WIP" }, { value: "SCRAP", label: "SCRAP" },
     ],
   },
   text("warehouse_name", "Store / warehouse name"),

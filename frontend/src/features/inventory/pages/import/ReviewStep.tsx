@@ -7,7 +7,7 @@ import { Banner } from "../../../procurement/components/Field";
 import { ConfirmDialog } from "../../../procurement/components/Dialogs";
 import { useMe } from "../../../procurement/hooks/use-me";
 import { formatMoney } from "../../../procurement/lib/format";
-import { useCommitImport, useStockLookup } from "../../hooks";
+import { useCommitImport, useLocations, useStockLookup } from "../../hooks";
 import { buildReview, reviewSummary, sumByUom, valueImpactFils, type ExistingItem } from "../../lib/inventory";
 import { formatStockQty } from "../../components";
 import { errorRowsCsv, downloadText, type ParsedFile } from "./parse";
@@ -33,20 +33,21 @@ export function ReviewStep({ parsed, mapping, onBack, onCancel, onStart, onDone,
 }) {
   const { can } = useMe();
   const lookup = useStockLookup(true);
+  const locations = useLocations();
   const commit = useCommitImport();
   const [filter, setFilter] = useState<Filter>("all");
   const [confirm, setConfirm] = useState(false);
   const locked = useRef(false);
 
   const existing = useMemo(() => new Map<string, ExistingItem>((lookup.data ?? []).map((i) => [i.sku.toLowerCase(), i])), [lookup.data]);
-  const review = useMemo(() => (lookup.data ? buildReview(parsed.rows, mapping, existing) : []), [lookup.data, parsed.rows, mapping, existing]);
+  const review = useMemo(() => (lookup.data && locations.data ? buildReview(parsed.rows, mapping, existing, locations.data) : []), [lookup.data, locations.data, parsed.rows, mapping, existing]);
   const summary = reviewSummary(review);
   const valid = review.filter((r) => r.kind !== "error");
   const impact = valueImpactFils(review, existing);
   const qtyDelta = sumByUom(valid.map((r) => ({ qty: (r.qty ?? 0) - (r.oldQty ?? 0), uom: r.uom })));
 
-  if (lookup.isPending) return <div className="inv-step"><div className="skeleton h-40" /></div>;
-  if (lookup.isError) return <div className="inv-step"><DataState error onRetry={() => lookup.refetch()} /></div>;
+  if (lookup.isPending || locations.isPending) return <div className="inv-step"><div className="skeleton h-40" /></div>;
+  if (lookup.isError || locations.isError) return <div className="inv-step"><DataState error onRetry={() => { void lookup.refetch(); void locations.refetch(); }} /></div>;
 
   const visible = review.filter((r) =>
     filter === "all" ? true : filter === "new" ? r.kind === "new" : filter === "update" ? r.kind === "update" : filter === "errors" ? r.kind === "error" : r.kind !== "error" && r.warnings.length > 0,

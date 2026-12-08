@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { importsApi, inventoryApi, ledgerApi } from "./api";
+import { importsApi, inventoryApi, ledgerApi, locationsApi } from "./api";
 import { locksApi, mrApi, shortagesApi } from "./api/locks";
 
 export const inventoryKey = ["inventory", "items"] as const;
+export const useLocations = () => useQuery({ queryKey: ["inventory", "locations"], queryFn: locationsApi.list });
 
 export const useInventorySummary = () => useQuery({ queryKey: ["inventory", "summary"], queryFn: inventoryApi.summary });
 export const useInventoryItem = (id?: string) =>

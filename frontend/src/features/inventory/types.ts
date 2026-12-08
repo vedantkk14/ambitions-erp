@@ -12,7 +12,9 @@ export const LOCATIONS = [
   /** Stock here is "In inspection" and never available. */
   { code: "QC", name: "QC Hold", isQcHold: true },
 ] as const;
-export type LocationCode = (typeof LOCATIONS)[number]["code"];
+/** A `core.Location` code. `LOCATIONS` above only feeds the browser-side lock code (Stage 2). */
+export type LocationCode = string;
+export interface StockLocation { code: string; name: string; isQcHold: boolean }
 
 export type StockStatus = "available" | "low" | "out" | "check";
 

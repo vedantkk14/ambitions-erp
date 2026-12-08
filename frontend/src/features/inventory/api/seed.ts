@@ -1,5 +1,5 @@
-/** Seeded item master and 30 days of stock history. Only `services.ts` and `api/index.ts` may import this. */
-import type { ImportRecord, ItemMaster, ItemType, LocationCode, MovementType, Uom } from "../types";
+/** Browser-side items and stock for the lock / material request screens only, until Stage 2. */
+import type { ItemMaster, ItemType, LocationCode, MovementType, Uom } from "../types";
 import { round3, type MovementInput } from "../lib/ledger";
 
 type Seed = [sku: string, name: string, type: ItemType, spec: string, uom: Uom, costAed: number, reorder: number | null, stock: [LocationCode, number][]];
@@ -118,13 +118,3 @@ export function buildHistory(now: number): MovementInput[] {
   // The ledger replays in time order.
   return out.sort((a, b) => a.createdAt!.localeCompare(b.createdAt!));
 }
-
-const day = (n: number) => new Date(Date.now() - n * DAY).toISOString();
-
-export const importHistory: ImportRecord[] = [
-  { id: "imp_003", at: day(2), fileName: "stock-take-wh-b-nov.xlsx", size: 48_210, user: "Priya Nair", ok: 38, failed: 0, status: "Completed", skus: ["FG-PST-6060-24", "FG-MSH-868"] },
-  { id: "imp_002", at: day(9), fileName: "new-spares-q4.csv", size: 3_874, user: "Faisal Ahmed", ok: 5, failed: 2, status: "Partial", skus: ["SPR-BRG-6205"],
-    errorCsv: "line,sku,material,qty,uom,location,error\r\n4,SPR-BRG-6205,Bearing 6205-2RS,12,pcs,STORE,SKU already exists\r\n7,SPR-SEAL-40,Oil seal 40×62×8,,pcs,STORE,Qty is required" },
-  { id: "imp_001", at: day(31), fileName: "opening-balance-2026.xlsx", size: 212_600, user: "Faisal Ahmed", ok: 0, failed: 3, status: "Failed", skus: [],
-    errorCsv: "line,sku,material,qty,uom,location,error\r\n2,RM-X,Unknown,10,bags,WH-A,Unknown UOM “bags”" },
-];

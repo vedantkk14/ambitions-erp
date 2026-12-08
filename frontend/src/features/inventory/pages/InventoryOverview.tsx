@@ -8,12 +8,12 @@ import { useMe } from "../../procurement/hooks/use-me";
 import { useSearchParams } from "../../procurement/hooks/use-route";
 import { formatMoney } from "../../procurement/lib/format";
 import { inventoryApi, locationName } from "../api";
-import { inventoryKey, useInventorySummary, useRefreshInventory } from "../hooks";
+import { inventoryKey, useInventorySummary, useLocations, useRefreshInventory } from "../hooks";
 import { relativeTime } from "../lib/inventory";
 import { formatStockQty, Qty, ReorderNotSet, StockStatusChip } from "../components";
 import { ItemSheet } from "./ItemSheet";
 import { t } from "../i18n";
-import { ITEM_TYPES, LOCATIONS, type InventoryItem } from "../types";
+import { ITEM_TYPES, type InventoryItem } from "../types";
 
 const TYPE_LABEL = { RM: "inv.type.RM", FG: "inv.type.FG", Consumable: "inv.type.Consumable", Spare: "inv.type.Spare" } as const;
 const compactFmt = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 });
@@ -25,6 +25,7 @@ export function InventoryOverview() {
   const { can } = useMe();
   const showValue = can("inventory.value");
   const summary = useInventorySummary();
+  const locations = useLocations();
   const refresh = useRefreshInventory();
   const [params, setParams] = useSearchParams();
   const [selected, setSelected] = useState<InventoryItem | null>(null);
@@ -44,7 +45,7 @@ export function InventoryOverview() {
       id: "location", header: t("inv.col.location"), sortKey: "location",
       cell: (i) => {
         const places = new Set(i.stock.map((s) => s.location)).size;
-        return <span title={locationName(i.location)}>{i.location}{places > 1 && !params.get("location") && <span className="count-chip !inline-flex">+{places - 1}</span>}</span>;
+        return <span title={locationName(i.location)}>{i.location || "—"}{places > 1 && !params.get("location") && <span className="count-chip !inline-flex">+{places - 1}</span>}</span>;
       },
       csv: (i) => i.stock.map((s) => `${s.location}${s.batch ? `/${s.batch}` : ""}:${s.qty}`).join("; "),
     },
@@ -128,7 +129,7 @@ export function InventoryOverview() {
         )}
         statusTabs={[{ value: "", label: t("inv.tab.all") }, ...ITEM_TYPES.map((x) => ({ value: x, label: t(TYPE_LABEL[x]) }))]}
         filters={[
-          { key: "location", label: t("inv.col.location"), options: LOCATIONS.map((l) => ({ value: l.code, label: l.code })) },
+          { key: "location", label: t("inv.col.location"), options: (locations.data ?? []).map((l) => ({ value: l.code, label: l.code })) },
           { key: "status", label: t("inv.col.status"), options: FILTER_STATUSES.map((x) => ({ value: x, label: t(STATUS_LABEL[x]) })) },
           { key: "inspection", label: t("inv.col.inInspection"), options: [{ value: "1", label: t("inv.kpi.inspectionDetail") }] },
         ]}
