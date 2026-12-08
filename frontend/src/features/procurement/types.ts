@@ -37,6 +37,7 @@ export type Attachment = z.infer<typeof attachmentSchema>;
 export const roleSchema = z.enum(["admin", "proc_manager", "buyer", "viewer", "director", "prod_manager", "supervisor"]);
 export type Role = z.infer<typeof roleSchema>;
 export const permissionSchema = z.enum([
+  "purchase_requisition.view", "purchase_requisition.create",
   "supplier.edit", "supplier.status", "supplier.bank", "price.view", "mapping.edit",
   // Inventory: stock value columns/KPIs, and the Import Inventory page.
   "inventory.value", "inventory.import", "inventory.lock",

@@ -18,6 +18,8 @@ class ItemStockSetting(TimeStampedModel):
     item = models.OneToOneField(Item, on_delete=models.PROTECT, related_name="stock_setting")
     batch_tracked = models.BooleanField(default=False)
     reorder_level = models.DecimalField(max_digits=18, decimal_places=3, null=True, blank=True)
+    # Replenish up to this quantity (base unit) when stock falls below the reorder level.
+    max_level = models.DecimalField(max_digits=18, decimal_places=3, null=True, blank=True)
 
 
 class LedgerIsAppendOnly(Exception):
@@ -232,6 +234,8 @@ class Shortage(TimeStampedModel):
         max_length=20, choices=Status.choices, default=Status.PENDING_PURCHASE
     )
     pr_line_ref = models.CharField(max_length=60, blank=True)
+    # The request stopped needing this while it was already in a purchase document.
+    demand_dropped = models.BooleanField(default=False)
     expected_arrival = models.DateField(null=True, blank=True)
     will_be_late = models.BooleanField(null=True, blank=True)
 

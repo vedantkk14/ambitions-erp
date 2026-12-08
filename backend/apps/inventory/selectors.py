@@ -8,7 +8,14 @@ from apps.catalog.selectors import convert_quantity, find_uom, items_by_ref
 from apps.core.exceptions import DomainError
 from apps.core.models import Location
 
-from .models import Reservation, ReservationLine, Shortage, StockBalance, StockMovement
+from .models import (
+    ItemStockSetting,
+    Reservation,
+    ReservationLine,
+    Shortage,
+    StockBalance,
+    StockMovement,
+)
 from .mr_data import MaterialRequestData
 
 ZERO = Decimal("0")
@@ -213,3 +220,14 @@ def stock_locations():
         .exclude(location_type=Location.Type.ORGANISATION)
         .order_by("sort_order", "code")
     )
+
+
+def shortages(shortage_ids):
+    return Shortage.objects.filter(pk__in=list(shortage_ids)).select_related("item")
+
+
+def stock_levels():
+    """Stock settings that have a reorder level, for replenishment."""
+    return ItemStockSetting.objects.filter(
+        reorder_level__isnull=False, item__is_active=True
+    ).select_related("item", "item__base_uom")

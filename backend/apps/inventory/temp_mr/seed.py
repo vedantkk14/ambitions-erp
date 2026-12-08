@@ -51,3 +51,20 @@ def seed_temp_requests() -> int:
             mr.save(update_fields=["status"])
             services.handle_mr_change(to_data(mr))
     return created
+
+
+def process_temp_request(number: str) -> list[int]:
+    """Process a temp request (safe to repeat); returns its PENDING_PURCHASE shortage ids."""
+    from .. import services
+    from ..models import Shortage, TempMaterialRequest
+    from .data import to_data
+
+    mr = TempMaterialRequest.objects.filter(number=number, status="OPEN").first()
+    if mr is None:
+        return []
+    services.process_material_request(to_data(mr))
+    return list(
+        Shortage.objects.filter(
+            source_id=number, status=Shortage.Status.PENDING_PURCHASE
+        ).values_list("pk", flat=True)
+    )

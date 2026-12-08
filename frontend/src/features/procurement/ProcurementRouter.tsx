@@ -13,6 +13,9 @@ import { MappingFormPage } from "./pages/mapping/MappingForm";
 import { MappingBulkPage } from "./pages/mapping/MappingBulk";
 import { MappingImportPage } from "./pages/mapping/MappingImport";
 import { PendingPurchase } from "../inventory/pages/PendingPurchase";
+import { RequisitionList } from "./pages/requisitions/RequisitionList";
+import { RequisitionDetail } from "./pages/requisitions/RequisitionDetail";
+import { RequisitionFormPage } from "./pages/requisitions/RequisitionForm";
 import { t } from "./i18n";
 import "./procurement.css";
 
@@ -40,6 +43,8 @@ export function ProcurementRouter() {
       : <MappingDetail id={a} />;
   } else if (slug === "pending-purchase") {
     page = <PendingPurchase />;
+  } else if (slug === "requisitions") {
+    page = !a ? <RequisitionList /> : a === "new" ? <RequisitionFormPage key="new" /> : b === "edit" ? <RequisitionFormPage key={a} id={a} /> : <RequisitionDetail key={a} id={a} />;
   } else {
     page = <PlaceholderPage title={t("errors.notFound")} />;
   }

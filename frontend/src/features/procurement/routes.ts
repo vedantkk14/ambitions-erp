@@ -1,4 +1,4 @@
-import { LayoutGrid, Truck, Link2, ShoppingBag } from "lucide-react";
+import { LayoutGrid, Truck, Link2, ShoppingBag, FileText } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { I18nKey } from "./i18n";
 
@@ -13,6 +13,7 @@ export const PROCUREMENT_PAGES: ProcurementPage[] = [
   { slug: "suppliers", label: "nav.suppliers", icon: Truck },
   { slug: "item-supplier-mapping", label: "nav.mapping", icon: Link2 },
   { slug: "pending-purchase", label: "nav.pending", icon: ShoppingBag },
+  { slug: "requisitions", label: "nav.requisitions", icon: FileText },
 ];
 
 export const procurementPath = (slug: string, ...rest: string[]) => ["procurement", slug, ...rest].join("/");

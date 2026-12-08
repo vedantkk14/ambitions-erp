@@ -9,7 +9,7 @@ export type MrView = MaterialRequest & { material: MrStatus; lineItems: Record<s
 export type PreviewLine = LineCheck & { sku: string; name: string; uom: string };
 export interface ShortageGroup {
   itemId: string; sku: string; name: string; uom: string; qty: number; requiredBy: string; mrCount: number;
-  lines: (Shortage & { mrNumber: string })[];
+  lines: (Shortage & { mrNumber: string; prNumber?: string })[];
 }
 
 const BASE = "/api/v1/inventory/";
@@ -111,7 +111,7 @@ export const mrApi = {
 interface ShortageDto {
   id: string; item_id: string; sku: string; name: string; uom: Shortage["uom"]; qty: number; source_id: string;
   source_line_id: string; required_by: string; priority: Shortage["priority"]; demand_type: "MTO" | "MTS";
-  demand_ref: string; status: string;
+  demand_ref: string; status: string; pr_line_ref: string;
 }
 interface GroupDto {
   item_id: string; sku: string; name: string; uom: string; qty: number; required_by: string; request_count: number;
@@ -124,7 +124,7 @@ export const shortagesApi = {
       itemId: g.item_id, sku: g.sku, name: g.name, uom: g.uom, qty: g.qty, requiredBy: g.required_by, mrCount: g.request_count,
       lines: g.lines.map((s) => ({
         id: s.id, itemId: s.item_id, qty: s.qty, uom: s.uom, mrId: s.source_id, mrNumber: s.source_id, mrLineId: s.source_line_id,
-        requiredBy: s.required_by, priority: s.priority, source: { type: s.demand_type, ref: s.demand_ref }, status: SHORTAGE[s.status],
+        requiredBy: s.required_by, priority: s.priority, source: { type: s.demand_type, ref: s.demand_ref }, status: SHORTAGE[s.status], prNumber: s.pr_line_ref.split("/")[0] || undefined,
       })),
     })),
 };

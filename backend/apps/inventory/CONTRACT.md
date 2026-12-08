@@ -20,9 +20,9 @@ from apps.inventory import selectors, services
 
 ## Status
 
-**There are no stubs left.** Every function here reads and writes real data. Only the purchase
-hooks are still to come: `Shortage.pr_line_ref`, `expected_arrival` and `will_be_late` are never
-filled yet, and nothing moves a shortage to IN_PR, ORDERED or RECEIVED.
+**There are no stubs left.** Every function here reads and writes real data. Requisitions move
+shortages to IN_PR and fill `pr_line_ref`. Still to come: `expected_arrival`, `will_be_late`, and
+the ORDERED and RECEIVED statuses.
 
 ### Changed since the stubs: update your code
 
@@ -150,6 +150,23 @@ Errors: `unknown_item`, `invalid_quantity`, `unknown_uom`, `unknown_location`, `
 services.receive_finished_goods(item_ref="inv_017", qty=D("50"), production_ref="WO-1")
 # MovementReceipt(movement_ref='48', qty=Decimal('50.000'))
 ```
+
+---
+
+## Purchasing hooks
+
+Used by `purchase`; other modules should not need them.
+
+| Function (`services.py`) | Does |
+| --- | --- |
+| `claim_shortages(ids) -> list[Shortage]` | locks PENDING_PURCHASE shortages; `unknown_shortage`, `shortage_not_pending` |
+| `mark_shortages_in_pr({id: line_ref})` | PENDING_PURCHASE to IN_PR |
+| `return_shortages(ids)` | IN_PR back to PENDING_PURCHASE, or CANCELLED if the request no longer needs it |
+| `cover_shortage(id, *, user=None) -> ReservationReceipt` | reserves what is available for the shortage's own line and shrinks it |
+| `set_max_level(*, item_ref, max_level)` | replenishment target for low stock |
+
+`selectors.shortages(ids)` and `selectors.stock_levels()` (settings with a reorder level) are the
+matching reads.
 
 ---
 

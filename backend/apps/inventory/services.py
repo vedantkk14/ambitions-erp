@@ -571,6 +571,8 @@ def handle_mr_change(mr: MaterialRequestData, *, user=None) -> list[str]:
             shortage.status = Shortage.Status.CANCELLED
             shortage.save(update_fields=["status", "updated_at"])
         else:
+            shortage.demand_dropped = True
+            shortage.save(update_fields=["demand_dropped", "updated_at"])
             warnings.append(
                 f"{shortage.item.code}: already {shortage.get_status_display()}. "
                 "Cancel the purchase or keep it as stock."
@@ -595,6 +597,96 @@ def handle_mr_change(mr: MaterialRequestData, *, user=None) -> list[str]:
             )
             excess -= take
     return warnings + process_material_request(mr, user=user)["warnings"]
+
+
+# ---------- Purchasing hooks ----------
+
+
+@transaction.atomic
+def claim_shortages(shortage_ids) -> list[Shortage]:
+    """Lock shortages that are free to be put on a requisition.
+
+    Call inside your transaction, create your lines, then `mark_shortages_in_pr`.
+    """
+    ids = {int(i) for i in shortage_ids}
+    rows = list(
+        Shortage.objects.select_for_update(of=("self",))
+        .select_related("item", "item__base_uom")
+        .filter(pk__in=ids)
+        .order_by("required_by", "id")
+    )
+    if not ids or len(rows) != len(ids):
+        raise DomainError("Unknown shortage.", code="unknown_shortage", status_code=404)
+    taken = [r for r in rows if r.status != Shortage.Status.PENDING_PURCHASE]
+    if taken:
+        raise DomainError(
+            f"{taken[0].source_id} is already {taken[0].get_status_display()}.",
+            code="shortage_not_pending",
+            details={"shortage_ids": [r.pk for r in taken]},
+        )
+    return rows
+
+
+@transaction.atomic
+def mark_shortages_in_pr(refs: dict) -> None:
+    """`{shortage id: requisition line ref}`. The shortages become IN_PR."""
+    for shortage in claim_shortages(refs):
+        shortage.status = Shortage.Status.IN_PR
+        shortage.pr_line_ref = refs[shortage.pk]
+        shortage.save(update_fields=["status", "pr_line_ref", "updated_at"])
+
+
+@transaction.atomic
+def return_shortages(shortage_ids) -> None:
+    """Give IN_PR shortages back to Pending Purchase (cancelled or removed requisition line)."""
+    rows = Shortage.objects.select_for_update().filter(
+        pk__in=list(shortage_ids), status=Shortage.Status.IN_PR
+    )
+    for shortage in rows:
+        shortage.status = (
+            Shortage.Status.CANCELLED
+            if shortage.demand_dropped
+            else Shortage.Status.PENDING_PURCHASE
+        )
+        shortage.pr_line_ref = ""
+        shortage.save(update_fields=["status", "pr_line_ref", "updated_at"])
+
+
+@transaction.atomic
+def cover_shortage(shortage_id, *, user=None) -> ReservationReceipt:
+    """Stock has arrived: reserve for the shortage's own line and shrink the shortage."""
+    found = Shortage.objects.select_related("item").filter(pk=shortage_id).first()
+    open_states = (Shortage.Status.PENDING_PURCHASE, Shortage.Status.IN_PR)
+    if found is None:
+        raise DomainError("Unknown shortage.", code="unknown_shortage", status_code=404)
+    _lock_items([found.item_id])
+    shortage = Shortage.objects.select_for_update(of=("self",)).get(pk=shortage_id)
+    if shortage.status not in open_states or shortage.demand_dropped:
+        raise DomainError("This shortage is no longer needed.", code="shortage_closed")
+    take = min(shortage.qty, get_available(found.item.ref))
+    if take <= 0:
+        raise InsufficientStock(f"No {found.item.code} is available.")
+    receipt = reserve(
+        item_ref=found.item.ref,
+        qty=take,
+        source_type=shortage.source_type,
+        source_ref=shortage.source_id,
+        source_line_ref=shortage.source_line_id,
+        required_by=shortage.required_by,
+        user=user,
+    )
+    if take == shortage.qty:
+        shortage.status = Shortage.Status.CANCELLED
+    else:
+        shortage.qty -= take
+    shortage.save(update_fields=["status", "qty", "updated_at"])
+    return receipt
+
+
+def set_max_level(*, item_ref: str, max_level: Decimal) -> None:
+    setting, _ = ItemStockSetting.objects.get_or_create(item=get_item(item_ref))
+    setting.max_level = max_level
+    setting.save(update_fields=["max_level", "updated_at"])
 
 
 @transaction.atomic

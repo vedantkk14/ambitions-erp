@@ -7,7 +7,7 @@ import { createI18n } from "../../lib/i18n";
  */
 const en = {
   /* nav */
-  "nav.dashboard": "Procurement Dashboard", "nav.suppliers": "Suppliers", "nav.mapping": "Item-Supplier Mapping", "nav.pending": "Pending Purchase",
+  "nav.dashboard": "Procurement Dashboard", "nav.suppliers": "Suppliers", "nav.mapping": "Item-Supplier Mapping", "nav.pending": "Pending Purchase", "nav.requisitions": "Purchase Requisitions",
   /* roles / dev */
   "role.admin": "Admin", "role.proc_manager": "Procurement manager", "role.buyer": "Buyer", "role.viewer": "Viewer",
   "role.director": "Director", "role.prod_manager": "Production manager", "role.supervisor": "Supervisor",

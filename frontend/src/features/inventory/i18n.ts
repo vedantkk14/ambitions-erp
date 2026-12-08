@@ -42,7 +42,7 @@ const en = {
   "lock.kpi.active": "Active locks", "lock.kpi.value": "Locked value", "lock.kpi.partial": "Partially ready MRs", "lock.kpi.orphans": "Orphan locks",
   "lock.empty": "No locks", "lock.emptyBody": "Check and lock stock from a material request.",
   /* shortages */
-  "short.title": "Pending purchase", "short.create": "Create PR", "short.createHint": "Available in Stage 4", "short.empty": "No shortages waiting to be purchased",
+  "short.select": "Select {name}", "short.title": "Pending purchase", "short.empty": "No shortages waiting to be purchased",
   "short.summary": "by {date} · {n} MR",
   /* ledger */
   "ledger.title": "Stock ledger", "ledger.date": "Date", "ledger.type": "Movement", "ledger.qty": "Qty", "ledger.balance": "Balance",
