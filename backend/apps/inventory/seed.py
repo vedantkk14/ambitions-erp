@@ -19,7 +19,10 @@ LOCATIONS = [
 
 
 def run(ctx):
-    return {"created": services.seed_opening_stock(), "updated": 0}
+    from .temp_mr.seed import seed_temp_requests
+
+    created = services.seed_opening_stock() + seed_temp_requests()
+    return {"created": created, "updated": 0}
 
 
 def items():

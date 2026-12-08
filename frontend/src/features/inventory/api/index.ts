@@ -89,10 +89,11 @@ export const inventoryApi = {
     (await get<Paginated<StockDto>>("summary/?page_size=1000")).results.map((i) => ({ value: i.id, label: `${i.sku} · ${i.name}` })),
   /** Current balances for import review. Requires import permission. */
   lookup: async (): Promise<ExistingItem[]> => {
-    const rows = await get<Pick<StockDto, "sku" | "name" | "uom" | "batch_tracked" | "unit_cost" | "stock">[]>("lookup/");
+    const rows = await get<(Pick<StockDto, "sku" | "name" | "uom" | "batch_tracked" | "unit_cost"> & { stock: (StockAtLocation & { locked: number })[] })[]>("lookup/");
     return rows.map((i) => ({
       sku: i.sku, name: i.name, uom: i.uom, batchTracked: i.batch_tracked, unitCostFils: i.unit_cost ?? 0,
       balances: Object.fromEntries(i.stock.map((s) => [balanceKey(s.location, s.batch), s.qty])),
+      locked: Object.fromEntries(i.stock.map((s) => [balanceKey(s.location, s.batch), s.locked])),
     }));
   },
 };

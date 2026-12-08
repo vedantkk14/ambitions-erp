@@ -24,7 +24,7 @@ const en = {
   "inv.filteredByImport": "Showing only the items from this import.", "inv.showAll": "Show all items",
   "inv.sheet.byLocation": "Stock by location and batch", "inv.sheet.noStock": "No stock in any location.", "inv.sheet.unitCost": "Average unit cost",
   "inv.sheet.reorder": "Reorder level", "inv.sheet.card": "Stock card", "inv.sheet.openLedger": "Open in Stock Ledger", "inv.sheet.importUpdate": "Import update",
-  "inv.sheet.tabStock": "Stock", "inv.sheet.tabLocks": "Locks",
+  "inv.sheet.tabStock": "Stock", "inv.sheet.tabLocks": "Reservations",
   /* material requests */
   "mr.standIn": "Temporary page. It stands in for Production’s Material Request page so stock locking can be tried.",
   "mr.showAll": "Show all requests", "mr.empty": "No material requests", "mr.requiredBy": "Required by",

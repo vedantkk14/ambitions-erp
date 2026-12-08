@@ -19,4 +19,5 @@ DOCUMENT_PREFIXES = {
     "PRQ": "Production request",
     "WO": "Work order",
     "QC": "Quality control",
+    "LCK": "Stock reservation",
 }

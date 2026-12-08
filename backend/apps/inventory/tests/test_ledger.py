@@ -12,6 +12,7 @@ from apps.core.exceptions import DomainError
 from apps.core.models import Location
 from apps.inventory import selectors, services
 from apps.inventory.models import ItemStockSetting, LedgerIsAppendOnly, StockBalance, StockMovement
+from apps.inventory.mr_data import MaterialRequestData, MRLine
 
 D = Decimal
 
@@ -153,8 +154,9 @@ def test_import_posts_the_difference_as_opening(item):
 @pytest.mark.django_db
 def test_check_availability_shares_stock_between_lines(item):
     post(item, "10")
-    lines = [{"item_ref": item.ref, "qty": D("8")}, {"item_ref": item.ref, "qty": D("8")}]
-    assert [r["shortage"] for r in selectors.check_availability(lines)] == [0, 6]
+    lines = (MRLine("L1", item.ref, D("8")), MRLine("L2", item.ref, D("8")))
+    preview = selectors.check_availability(MaterialRequestData("MR-1", lines))
+    assert [r["shortage"] for r in preview] == [0, 6]
 
 
 @pytest.mark.django_db

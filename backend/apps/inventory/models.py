@@ -128,3 +128,126 @@ class StockImport(TimeStampedModel):
 
     class Meta:
         ordering = ["-created_at", "-id"]
+
+
+class Reservation(TimeStampedModel):
+    """Stock held for one document line. Remaining = reserved - issued - released."""
+
+    class Status(models.TextChoices):
+        ACTIVE = "ACTIVE", "Active"
+        PARTIALLY_ISSUED = "PARTIALLY_ISSUED", "Partially issued"
+        ISSUED = "ISSUED", "Issued"
+        RELEASED = "RELEASED", "Released"
+
+    OPEN = (Status.ACTIVE, Status.PARTIALLY_ISSUED)
+
+    number = models.CharField(max_length=30, unique=True)
+    item = models.ForeignKey(Item, on_delete=models.PROTECT, related_name="reservations")
+    qty_reserved = models.DecimalField(max_digits=18, decimal_places=3)
+    qty_issued = models.DecimalField(max_digits=18, decimal_places=3, default=0)
+    qty_released = models.DecimalField(max_digits=18, decimal_places=3, default=0)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE)
+    # Generic reference to the requesting line; no foreign key into other apps.
+    source_type = models.CharField(max_length=30)
+    source_id = models.CharField(max_length=60)
+    source_line_id = models.CharField(max_length=60)
+    required_by = models.DateField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    released_reason = models.CharField(max_length=255, blank=True)
+    released_at = models.DateTimeField(null=True, blank=True)
+    released_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+
+    class Meta:
+        ordering = ["-id"]
+        indexes = [
+            models.Index(
+                fields=["source_type", "source_id", "source_line_id"], name="inventory_res_source"
+            )
+        ]
+
+    def __str__(self):
+        return self.number
+
+    @property
+    def remaining(self):
+        return self.qty_reserved - self.qty_issued - self.qty_released
+
+
+class ReservationLine(models.Model):
+    """The lot a reservation is allocated from."""
+
+    reservation = models.ForeignKey(Reservation, on_delete=models.PROTECT, related_name="lines")
+    location = models.ForeignKey(Location, on_delete=models.PROTECT, related_name="+")
+    batch = models.CharField(max_length=60, blank=True, default="")
+    qty = models.DecimalField(max_digits=18, decimal_places=3)
+    qty_issued = models.DecimalField(max_digits=18, decimal_places=3, default=0)
+    qty_released = models.DecimalField(max_digits=18, decimal_places=3, default=0)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"{self.reservation} {self.qty}"
+
+    @property
+    def remaining(self):
+        return self.qty - self.qty_issued - self.qty_released
+
+
+class Shortage(TimeStampedModel):
+    class Status(models.TextChoices):
+        PENDING_PURCHASE = "PENDING_PURCHASE", "Pending purchase"
+        IN_PR = "IN_PR", "In PR"
+        ORDERED = "ORDERED", "Ordered"
+        RECEIVED = "RECEIVED", "Received"
+        CANCELLED = "CANCELLED", "Cancelled"
+
+    CLOSED = (Status.RECEIVED, Status.CANCELLED)
+
+    item = models.ForeignKey(Item, on_delete=models.PROTECT, related_name="shortages")
+    # In the item's base unit; `uom` is that unit's label.
+    qty = models.DecimalField(max_digits=18, decimal_places=3)
+    uom = models.CharField(max_length=16)
+    source_type = models.CharField(max_length=30)
+    source_id = models.CharField(max_length=60)
+    source_line_id = models.CharField(max_length=60)
+    required_by = models.DateField(null=True, blank=True)
+    priority = models.CharField(max_length=10, default="Normal")
+    # MTO (against a sales order) or MTS (to stock).
+    demand_type = models.CharField(max_length=3, blank=True)
+    demand_ref = models.CharField(max_length=60, blank=True)
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.PENDING_PURCHASE
+    )
+    pr_line_ref = models.CharField(max_length=60, blank=True)
+    expected_arrival = models.DateField(null=True, blank=True)
+    will_be_late = models.BooleanField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["required_by", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["source_type", "source_id", "source_line_id"],
+                condition=~models.Q(status__in=["RECEIVED", "CANCELLED"]),
+                name="inventory_one_open_shortage_per_line",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.source_id} {self.qty}"
+
+
+# TEMP: stand-in for Production's material request. Delete at integration.
+from .temp_mr.models import TempMaterialRequest, TempMaterialRequestLine  # noqa: E402, F401

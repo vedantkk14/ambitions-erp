@@ -2,13 +2,14 @@
 
 from decimal import Decimal
 
-from django.db.models import Sum
+from django.db.models import F, Sum
 
 from apps.catalog.selectors import convert_quantity, find_uom, items_by_ref
 from apps.core.exceptions import DomainError
 from apps.core.models import Location
 
-from .models import StockBalance, StockMovement
+from .models import Reservation, ReservationLine, Shortage, StockBalance, StockMovement
+from .mr_data import MaterialRequestData
 
 ZERO = Decimal("0")
 THOUSANDTH = Decimal("0.001")
@@ -62,21 +63,39 @@ def total_on_hand(item_id: int) -> Decimal:
     return StockBalance.objects.filter(item_id=item_id).aggregate(n=Sum("on_hand"))["n"] or ZERO
 
 
-def summarise(rows, avg_cost: Decimal) -> dict:
-    """Totals for one item's lots. TODO(stage 2): `locked` from reservations."""
+def usable(location) -> bool:
+    return location.location_type not in (*UNAVAILABLE_TYPES, Location.Type.ORGANISATION)
+
+
+def locked_by_lot(item_ids) -> dict[tuple, Decimal]:
+    """Reserved and not yet issued or released, keyed by (item pk, location pk, batch)."""
+    rows = (
+        ReservationLine.objects.filter(
+            reservation__item_id__in=item_ids, reservation__status__in=Reservation.OPEN
+        )
+        .values_list("reservation__item_id", "location_id", "batch")
+        .annotate(n=Sum(F("qty") - F("qty_issued") - F("qty_released")))
+        .order_by()
+    )
+    return {(item, location, batch): n for item, location, batch, n in rows}
+
+
+def summarise(rows, avg_cost: Decimal, locks=None) -> dict:
+    """Totals for one item's lots. `locks` is the result of `locked_by_lot`."""
+    locks = locks or {}
     on_hand = sum((b.on_hand for b in rows), ZERO)
     inspection = sum(
         (b.on_hand for b in rows if b.location.location_type == Location.Type.QC_HOLD), ZERO
     )
-    usable = sum(
-        (b.on_hand for b in rows if b.location.location_type not in UNAVAILABLE_TYPES), ZERO
-    )
-    locked = ZERO
+    free_to_use = [b for b in rows if usable(b.location)]
+    in_use = sum((b.on_hand for b in free_to_use), ZERO)
+    locked = sum((locks.get((b.item_id, b.location_id, b.batch), ZERO) for b in rows), ZERO)
     return {
         "on_hand": on_hand,
         "locked": locked,
         "in_inspection": inspection,
-        "available": usable - locked,
+        "available": in_use
+        - sum((locks.get((b.item_id, b.location_id, b.batch), ZERO) for b in free_to_use), ZERO),
         # AED fils.
         "value": int((on_hand * avg_cost).quantize(Decimal("1"))),
     }
@@ -86,7 +105,8 @@ def get_stock_summary(item_id: str, location_id=None) -> dict:
     """on_hand, locked, in_inspection, available, value. `item_id` is `Item.ref`."""
     item = get_item(item_id)
     rows = list(balances([item.pk], location_id))
-    return summarise(rows, average_costs([item.pk]).get(item.pk, ZERO))
+    avg = average_costs([item.pk]).get(item.pk, ZERO)
+    return summarise(rows, avg, locked_by_lot([item.pk]))
 
 
 def get_available(item_ref: str) -> Decimal:
@@ -94,29 +114,90 @@ def get_available(item_ref: str) -> Decimal:
     return get_stock_summary(item_ref)["available"]
 
 
-def check_availability(lines) -> list[dict]:
-    """What `reserve` would do, line by line, without doing it.
+# ---------- material requests ----------
 
-    `lines`: dicts with `item_ref`, `qty` and optionally `uom`. Earlier lines claim stock first.
+
+def line_qty(line) -> tuple:
+    """(item, required quantity in the base unit) for an `MRLine`."""
+    item = get_item(line.item_ref)
+    return item, to_base_qty(item, line.qty, line.uom).quantize(THOUSANDTH)
+
+
+def line_reservations(mr: MaterialRequestData, line_ref: str | None = None):
+    qs = Reservation.objects.filter(source_type=mr.source_type, source_id=mr.number)
+    return qs if line_ref is None else qs.filter(source_line_id=line_ref)
+
+
+def line_shortage(mr: MaterialRequestData, line_ref: str):
+    return (
+        Shortage.objects.filter(
+            source_type=mr.source_type, source_id=mr.number, source_line_id=line_ref
+        )
+        .exclude(status__in=Shortage.CLOSED)
+        .first()
+    )
+
+
+def line_covered(mr: MaterialRequestData, line_ref: str) -> tuple[Decimal, Decimal]:
+    """(still reserved, already issued) for one line."""
+    rows = list(line_reservations(mr, line_ref))
+    reserved = sum((r.remaining for r in rows if r.status in Reservation.OPEN), ZERO)
+    return reserved, sum((r.qty_issued for r in rows), ZERO)
+
+
+def check_availability(mr: MaterialRequestData) -> list[dict]:
+    """What processing the request would do, without doing it.
+
+    Two lines for the same item share what is available, in line order.
     """
     left: dict[str, Decimal] = {}
     result = []
-    for line in lines:
-        ref = line["item_ref"]
-        required = to_base_qty(get_item(ref), line["qty"], line.get("uom"))
-        available = left[ref] if ref in left else get_available(ref)
-        to_reserve = min(required, available)
+    for line in mr.lines:
+        _, required = line_qty(line)
+        reserved, issued = line_covered(mr, line.line_ref)
+        need = max(required - reserved - issued, ZERO)
+        ref = line.item_ref
+        available = left[ref] if ref in left else max(get_available(ref), ZERO)
+        to_reserve = min(need, available) if mr.status == "OPEN" else ZERO
         left[ref] = available - to_reserve
         result.append(
             {
+                "line_ref": line.line_ref,
                 "item_ref": ref,
                 "required": required,
+                "already_reserved": reserved,
                 "available": available,
                 "to_reserve": to_reserve,
-                "shortage": required - to_reserve,
+                "shortage": need - to_reserve,
             }
         )
     return result
+
+
+def get_mr_material_status(mr: MaterialRequestData) -> dict:
+    """`status` is PENDING, PARTIALLY_READY or MATERIAL_READY, with per-line quantities."""
+    lines = []
+    for line in mr.lines:
+        _, required = line_qty(line)
+        reserved, issued = line_covered(mr, line.line_ref)
+        shortage = line_shortage(mr, line.line_ref)
+        lines.append(
+            {
+                "line_ref": line.line_ref,
+                "item_ref": line.item_ref,
+                "required": required,
+                "reserved": reserved,
+                "issued": issued,
+                "shortage": shortage.qty if shortage else ZERO,
+            }
+        )
+    if lines and all(x["reserved"] + x["issued"] >= x["required"] for x in lines):
+        status = "MATERIAL_READY"
+    elif any(x["reserved"] + x["issued"] > 0 for x in lines):
+        status = "PARTIALLY_READY"
+    else:
+        status = "PENDING"
+    return {"status": status, "lines": lines}
 
 
 def movements():

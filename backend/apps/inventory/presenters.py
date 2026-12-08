@@ -55,6 +55,7 @@ def stock_rows(params, include_empty=False):
     for balance in selectors.balances(ids):
         lots.setdefault(balance.item_id, []).append(balance)
     costs = selectors.average_costs(ids)
+    locks = selectors.locked_by_lot(ids)
     updated = dict(
         StockMovement.objects.filter(item_id__in=ids)
         .values_list("item_id")
@@ -69,7 +70,7 @@ def stock_rows(params, include_empty=False):
         every = lots.get(item.pk, [])
         scoped = [b for b in every if not location or b.location.code == location]
         avg = costs.get(item.pk, Decimal(0))
-        totals = selectors.summarise(scoped, avg)
+        totals = selectors.summarise(scoped, avg, locks)
         reorder = setting.reorder_level if setting else None
         by_location = {}
         for b in scoped:
@@ -86,14 +87,19 @@ def stock_rows(params, include_empty=False):
                 "reorder_level": reorder,
                 "location": location or max(by_location, key=by_location.get, default=""),
                 "stock": [
-                    {"location": b.location.code, "batch": b.batch, "qty": float(b.on_hand)}
+                    {
+                        "location": b.location.code,
+                        "batch": b.batch,
+                        "qty": float(b.on_hand),
+                        "locked": float(locks.get((item.pk, b.location_id, b.batch), 0)),
+                    }
                     for b in every
                 ],
                 "on_hand": float(totals["on_hand"]),
                 "locked": float(totals["locked"]),
                 "in_inspection": float(totals["in_inspection"]),
                 "available": float(totals["available"]),
-                "status": _status(selectors.summarise(every, avg)["available"], reorder),
+                "status": _status(selectors.summarise(every, avg, locks)["available"], reorder),
                 "unit_cost": int(avg.quantize(Decimal(1))),
                 "value": totals["value"],
                 "updated_at": updated.get(item.pk),

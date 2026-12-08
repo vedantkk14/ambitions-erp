@@ -20,85 +20,143 @@ from apps.inventory import selectors, services
 
 ## Status
 
-| Function | Module | Status |
-| --- | --- | --- |
-| `reserve` | services | **STUB** (reads real availability, holds nothing) |
-| `release` | services | **STUB** |
-| `issue_material` | services | **STUB** |
-| `receive_finished_goods` | services | **STUB** |
-| everything else below | both | real |
+**There are no stubs left.** Every function here reads and writes real data. Only the purchase
+hooks are still to come: `Shortage.pr_line_ref`, `expected_arrival` and `will_be_late` are never
+filled yet, and nothing moves a shortage to IN_PR, ORDERED or RECEIVED.
 
-**Renamed:** the result of `issue_material` and `receive_finished_goods` is now `MovementReceipt`.
-It was called `StockMovement`, which is now the ledger model. Its fields are unchanged.
+### Changed since the stubs: update your code
+
+| Before | Now |
+| --- | --- |
+| `reserve` returned a shortage when stock was short | raises `InsufficientStock`. Use `process_material_request` for partial reservation plus shortage |
+| `reserve` returned `Reservation` | returns `ReservationReceipt` (`Reservation` is now the model) |
+| refs looked like `STUB-RSV-…` | real numbers, `LCK-2026-0001`. Discard any stored `STUB-` refs |
+| `issue_material` / `receive_finished_goods` returned `StockMovement` | return `MovementReceipt` (`StockMovement` is the ledger model) |
+| `check_availability(lines)` | `check_availability(mr)` |
 
 ---
 
-## Stubs
+## Material requests
 
-Names, arguments and return types are fixed; only the bodies will change. Stubs save nothing,
-so do not rely on `STUB-…` references surviving into the real version.
+Most Production code only needs these four. Build a `MaterialRequestData` from your own model
+and pass it in; inventory stores no foreign key to Production.
 
-### `reserve(*, item_ref, qty, source_type, source_ref, source_line_ref, uom=None, user=None) -> Reservation`
+```python
+from apps.inventory.mr_data import MaterialRequestData, MRLine
 
-Hold stock for a document line (`source_type` `"MR"` or `"SO"`). A shortage is **not** an error.
-Until it is real, two calls can claim the same stock.
+mr = MaterialRequestData(
+    number="MR-DOC",  # your document number
+    lines=(MRLine("MR-DOC-L1", "inv_016", D("4"), "TON"),),  # line_ref, item_ref, qty, uom
+    status="OPEN",  # OPEN, CANCELLED or CLOSED
+    production_ref="PRQ-1",
+    demand_type="MTO",
+    demand_ref="SO-1",
+    required_by=None,
+    priority="Normal",
+)
+```
 
-`Reservation(reservation_ref: str | None, reserved_qty: Decimal, shortage_qty: Decimal)`.
-`reservation_ref` is `None` when nothing was free.
+`line_ref` identifies the line forever: keep it stable across edits and never reuse it.
 
+### `selectors.check_availability(mr) -> list[dict]`
+
+Preview only. Lines for the same item share stock in order.
 Errors: `unknown_item`, `invalid_quantity`, `unknown_uom`.
 
 ```python
+selectors.check_availability(mr)
+# [{'line_ref': 'MR-DOC-L1', 'item_ref': 'inv_016', 'required': Decimal('4000.000'),
+#   'already_reserved': Decimal('0'), 'available': Decimal('3000.000'),
+#   'to_reserve': Decimal('3000.000'), 'shortage': Decimal('1000.000')}]
+```
+
+### `services.process_material_request(mr, *, user=None) -> dict`
+
+Reserves what it can and records the rest as shortages. Safe to run again.
+Errors: `mr_not_open`, `unknown_item`, `invalid_quantity`, `unknown_uom`.
+
+```python
+services.process_material_request(mr)
+# {'reservations': ['LCK-2026-0004'], 'warnings': [], 'status': 'PARTIALLY_READY',
+#  'lines': [{'line_ref': 'MR-DOC-L1', 'item_ref': 'inv_016', 'required': Decimal('4000.000'),
+#             'reserved': Decimal('3000.000'), 'issued': Decimal('0.000'),
+#             'shortage': Decimal('1000.000')}]}
+```
+
+### `selectors.get_mr_material_status(mr) -> dict`
+
+`status` (`PENDING`, `PARTIALLY_READY`, `MATERIAL_READY`) and `lines`, as in the example above
+without `reservations` and `warnings`.
+
+### `services.handle_mr_change(mr, *, user=None) -> list[str]`
+
+Call **after** you save an edit, cancellation or closure, passing the new state. More quantity
+reserves or records the extra; less releases the excess; removed lines and cancelled requests
+release everything and cancel PENDING_PURCHASE shortages. Returns warnings to show the user
+(for example a shortage already in a requisition).
+
+```python
+services.handle_mr_change(cancelled_mr)  # []
+```
+
+---
+
+## Reservations
+
+### `reserve(*, item_ref, qty, source_type, source_ref, source_line_ref, uom=None, required_by=None, user=None) -> ReservationReceipt`
+
+All or nothing, from STORE and WAREHOUSE stock, oldest receipt first. For documents that are not
+material requests (`source_type` `"SO"`).
+Errors: `insufficient_stock` (409, `details["available"]`), `unknown_item`, `invalid_quantity`,
+`unknown_uom`.
+
+```python
 services.reserve(
-    item_ref="inv_012", qty=D("500"), source_type="MR", source_ref="MR-1", source_line_ref="L1"
+    item_ref="inv_012", qty=D("20"), source_type="SO", source_ref="SO-1", source_line_ref="1"
 )
-# Reservation(reservation_ref='STUB-RSV-MR-L1', reserved_qty=Decimal('480.000'),
-#             shortage_qty=Decimal('20.000'))
+# ReservationReceipt(reservation_ref='LCK-2026-0005', reserved_qty=Decimal('20.000'),
+#                    shortage_qty=Decimal('0'))
+# Asking for 9999:
+# InsufficientStock: Only 360.000 of RM-MS-SQ60 is available to reserve.
 ```
 
 ### `release(*, reservation_ref, qty=None, reason, user=None) -> Release`
 
-Free reserved stock; `qty=None` means everything left. `qty` is in the base unit.
-
-`Release(reservation_ref: str, released_qty: Decimal | None)`. The stub returns your `qty` back.
-
-Errors: `reason_required`, `invalid_quantity`.
+`qty=None` releases everything left.
+Errors: `reason_required`, `unknown_reservation`, `reservation_closed`, `invalid_quantity`.
 
 ```python
-services.release(reservation_ref="STUB-RSV-MR-L1", reason="MR cancelled")
-# Release(reservation_ref='STUB-RSV-MR-L1', released_qty=None)
+services.release(reservation_ref="LCK-2026-0004", qty=D("500"), reason="Smaller batch")
+# Release(reservation_ref='LCK-2026-0004', released_qty=Decimal('500.000'))
 ```
 
 ### `issue_material(*, reservation_ref, qty, user=None) -> MovementReceipt`
 
-Issue reserved material to the shop floor. `qty` is in the base unit.
-
-`MovementReceipt(movement_ref: str, qty: Decimal)`.
-
-Errors: `invalid_quantity`.
+Posts ISSUE movements from the reserved lots. `movement_ref` is the movement id, or ids separated
+by commas when several lots were used.
+Errors: `unknown_reservation`, `reservation_closed`, `invalid_quantity`.
 
 ```python
-services.issue_material(reservation_ref="STUB-RSV-MR-L1", qty=D("20"))
-# MovementReceipt(movement_ref='STUB-ISS-STUB-RSV-MR-L1', qty=Decimal('20'))
+services.issue_material(reservation_ref="LCK-2026-0004", qty=D("20"))
+# MovementReceipt(movement_ref='47', qty=Decimal('20.000'))
 ```
 
-### `receive_finished_goods(*, item_ref, qty, production_ref, batch="", uom=None, user=None) -> MovementReceipt`
+### `receive_finished_goods(*, item_ref, qty, production_ref, batch="", uom=None, location=None, user=None) -> MovementReceipt`
 
-Put finished goods into stock. The stub adds nothing.
-
-Errors: `unknown_item`, `invalid_quantity`, `unknown_uom`.
+Posts FG_RECEIPT into a store or warehouse; `location` is a code, default `WH-B`.
+Errors: `unknown_item`, `invalid_quantity`, `unknown_uom`, `unknown_location`, `batch_required`.
 
 ```python
-services.receive_finished_goods(item_ref="inv_017", qty=D("50"), production_ref="PRD-1")
-# MovementReceipt(movement_ref='STUB-FG-PRD-1', qty=Decimal('50'))
+services.receive_finished_goods(item_ref="inv_017", qty=D("50"), production_ref="WO-1")
+# MovementReceipt(movement_ref='48', qty=Decimal('50.000'))
 ```
 
 ---
 
 ## Reading stock (`selectors.py`)
 
-**Available** is stock in STORE or WAREHOUSE locations, minus locked. QC_HOLD, WIP and SCRAP
-stock counts as on hand but is never available. `locked` is always 0 until reservations are real.
+**Available** is stock in STORE or WAREHOUSE locations, minus reserved. QC_HOLD, WIP and SCRAP
+stock counts as on hand but is never available or reserved.
 
 ### `get_available(item_ref) -> Decimal`
 
@@ -121,19 +179,6 @@ selectors.get_stock_summary("inv_001")
 ```
 
 `value` is not permission-filtered. Show it only to users with `inventory.value`.
-
-### `check_availability(lines) -> list[dict]`
-
-What `reserve` would give, without doing it. `lines`: dicts with `item_ref`, `qty` and optional
-`uom`. Earlier lines claim stock first.
-
-Errors: `unknown_item`, `invalid_quantity`, `unknown_uom`.
-
-```python
-selectors.check_availability([{"item_ref": "inv_012", "qty": D("500")}])
-# [{'item_ref': 'inv_012', 'required': Decimal('500'), 'available': Decimal('480.000'),
-#   'to_reserve': Decimal('480.000'), 'shortage': Decimal('20.000')}]
-```
 
 ### `get_item(item_ref) -> catalog.Item`
 
@@ -162,7 +207,8 @@ These take the item's **numeric primary key** (`item.pk`), not its ref. They rai
 | `balances(item_ids=None, location_id=None)` | `StockBalance` queryset of lots holding stock | `balances([item.pk])` → one row: YARD, batch `""`, `on_hand` 480.000 |
 | `average_costs(item_ids)` | `{item pk: Decimal fils}` | `average_costs([item.pk])` → `{27: Decimal('9800.000000')}` |
 | `total_on_hand(item_id)` | `Decimal` | `total_on_hand(item.pk)` → `Decimal('480.000')` |
-| `summarise(rows, avg_cost)` | same dict as `get_stock_summary` | `summarise(list(balances([item.pk])), D("9800"))` → `{'on_hand': Decimal('480.000'), …}` |
+| `locked_by_lot(item_ids)` | `{(item pk, location pk, batch): Decimal}` | `locked_by_lot([item.pk])` → `{}` when nothing is reserved |
+| `summarise(rows, avg_cost, locks=None)` | same dict as `get_stock_summary` | `summarise(list(balances([item.pk])), D("9800"))` → `{'on_hand': Decimal('480.000'), …}` |
 | `movements()` | `StockMovement` queryset, newest first | `movements().filter(item=item).first()` → `<StockMovement: OPENING 480.000 (OPENING-STOCK)>` |
 | `stock_locations()` | active `core.Location` queryset that can hold stock | codes → `WH-A, WH-B, YARD, STORE, QC` |
 
@@ -170,7 +216,7 @@ These take the item's **numeric primary key** (`item.pk`), not its ref. They rai
 
 ## Writing stock (`services.py`)
 
-These change real stock. Other modules should normally use the functions in "Stubs"; call these
+These change real stock. Other modules should normally use the functions above; call these
 only for movements that have no function of their own, and agree it with the inventory owner.
 
 ### `post_movement(*, user=None, **fields) -> StockMovement`
@@ -180,7 +226,8 @@ Fields: `item`, `location` (model instances), `qty` (signed `Decimal`, base unit
 ADJUSTMENT, RETURN`), `source_type`, `source_id`, and optionally `source_line_id`, `batch`,
 `unit_cost` (fils, inbound only), `created_at`.
 
-Errors: `insufficient_stock` (409, `services.InsufficientStock`), `invalid_quantity`,
+Errors: `insufficient_stock` (409, `services.InsufficientStock`), `stock_locked` (409,
+`services.StockLocked`: an outflow may not take reserved stock), `invalid_quantity`,
 `invalid_type`, `batch_required`.
 
 ```python

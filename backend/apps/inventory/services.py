@@ -1,43 +1,65 @@
 """Public write API of this module.
 
 Other apps may ONLY call functions from here, never write to this app's tables directly.
-
-`post_movement(s)` and `import_stock` are real. Other modules still call STUBS:
-`reserve`, `release`, `issue_material` and `receive_finished_goods` save nothing
-(`reserve` does read real availability). Their names, arguments and return types
-are the contract. Callers check their own permissions before calling.
+See CONTRACT.md. Callers check their own permissions before calling.
 
 Quantities are `Decimal`. `uom` is a unit code and defaults to the item's base
 unit; returned quantities are always in the base unit. Business-rule failures
 raise `apps.core.exceptions.DomainError`.
+
+Everything that changes stock or reservations first takes the item's row lock, so
+concurrent callers queue and cannot both claim the same stock.
 """
 
 from dataclasses import dataclass
 from decimal import Decimal
 
 from django.db import transaction
+from django.db.models import Min, Q
 from django.utils import timezone
 
 from apps.catalog.models import Item
 from apps.core.exceptions import DomainError
 from apps.core.models import Location
-from apps.core.services import seed_lookups
+from apps.core.services import next_number, seed_lookups
 
-from .models import ItemStockSetting, StockBalance, StockImport, StockMovement
+from .models import (
+    ItemStockSetting,
+    Reservation,
+    ReservationLine,
+    Shortage,
+    StockBalance,
+    StockImport,
+    StockMovement,
+)
+from .mr_data import MaterialRequestData
 from .selectors import (
     THOUSANDTH,
     ZERO,
+    balances,
     get_available,
     get_item,
+    get_mr_material_status,
+    line_covered,
+    line_qty,
+    line_reservations,
+    line_shortage,
+    locked_by_lot,
     stock_locations,
     to_base_qty,
     total_on_hand,
+    usable,
 )
 
 
 class InsufficientStock(DomainError):
     error_code = "insufficient_stock"
     default_detail = "Not enough stock."
+
+
+class StockLocked(DomainError):
+    error_code = "stock_locked"
+    default_detail = "That stock is reserved."
 
 
 @dataclass(frozen=True)
@@ -99,6 +121,13 @@ def _post(data: MovementInput, batch_tracked: bool, user) -> StockMovement:
             f"Not enough {item.code} in {location.code}: {before} on hand, {-qty} requested."
         )
 
+    if qty < 0:
+        locked = locked_by_lot([item.pk]).get((item.pk, location.pk, lot.batch), ZERO)
+        if before + qty < locked:
+            raise StockLocked(
+                f"{locked} of {item.code} in {location.code} is reserved. Release it first."
+            )
+
     existing = rows.first()
     avg = existing.avg_cost if existing else ZERO
     unit_cost = Decimal(data.unit_cost) if qty > 0 and data.unit_cost is not None else avg
@@ -147,6 +176,7 @@ def import_stock(
     _lock_items(wanted)
     tracked = _batch_tracked(wanted)
 
+    locks = locked_by_lot(wanted)
     errors, planned, seen = [], [], set()
     for number, row in enumerate(rows, start=1):
         item = items.get(row["sku"].upper())
@@ -167,6 +197,16 @@ def import_stock(
             elif key in seen:
                 problem = "Same item, location and batch appears twice."
             seen.add(key)
+            locked = sum(
+                (
+                    n
+                    for (pk, place, lot_batch), n in locks.items()
+                    if (pk, place, lot_batch.lower()) == key
+                ),
+                ZERO,
+            )
+            if not problem and row["qty"] < locked:
+                problem = f"Cannot go below the {locked} reserved."
         if problem:
             errors.append({"row": number, "sku": row["sku"], "error": problem})
         else:
@@ -210,28 +250,54 @@ def import_stock(
     return record
 
 
-# ---------- STUBS for other modules (Stage 2 replaces the bodies) ----------
+# ---------- reservations ----------
 
 
 @dataclass(frozen=True)
-class Reservation:
-    reservation_ref: str | None  # None when nothing could be reserved
+class ReservationReceipt:
+    reservation_ref: str
     reserved_qty: Decimal
-    shortage_qty: Decimal
+    shortage_qty: Decimal  # always 0: `reserve` raises instead of reserving part
 
 
 @dataclass(frozen=True)
 class Release:
     reservation_ref: str
-    released_qty: Decimal | None  # None means "all that was left" (stub cannot know it)
+    released_qty: Decimal
 
 
 @dataclass(frozen=True)
 class MovementReceipt:
-    movement_ref: str
+    movement_ref: str  # movement ids, comma-separated when several lots were used
     qty: Decimal
 
 
+def _quantity(item, qty, uom=None) -> Decimal:
+    value = to_base_qty(item, qty, uom).quantize(THOUSANDTH)
+    if value <= 0:
+        raise _invalid("Quantity is too small.", "invalid_quantity")
+    return value
+
+
+def _free_lots(item):
+    """Usable lots with something unreserved, oldest receipt first."""
+    received = {
+        (r["location_id"], r["batch"]): r["first"]
+        for r in StockMovement.objects.filter(item=item, qty__gt=0)
+        .values("location_id", "batch")
+        .annotate(first=Min("created_at"))
+        .order_by()
+    }
+    locks = locked_by_lot([item.pk])
+    lots = []
+    for b in balances([item.pk]):
+        free = b.on_hand - locks.get((item.pk, b.location_id, b.batch), ZERO)
+        if usable(b.location) and free > 0:
+            lots.append((received.get((b.location_id, b.batch), b.created_at), b.pk, b, free))
+    return [(balance, free) for _, _, balance, free in sorted(lots, key=lambda x: x[:2])]
+
+
+@transaction.atomic
 def reserve(
     *,
     item_ref: str,
@@ -240,34 +306,139 @@ def reserve(
     source_ref: str,
     source_line_ref: str,
     uom: str | None = None,
+    required_by=None,
     user=None,
-) -> Reservation:
-    """Hold stock for a document line, e.g. source_type "MR" (Production) or "SO" (Sales).
+) -> ReservationReceipt:
+    """Hold stock for a document line, all of it or none.
 
-    Reserves what is free and reports the rest as a shortage; a shortage is not an error.
-    STUB: reads real availability but holds nothing, so two calls can claim the same stock.
+    Raises `InsufficientStock` when `qty` is more than is available.
     """
     item = get_item(item_ref)
-    wanted = to_base_qty(item, qty, uom)
-    reserved = min(wanted, get_available(item_ref))
-    ref = f"STUB-RSV-{source_type}-{source_line_ref}" if reserved else None
-    return Reservation(ref, reserved, wanted - reserved)
+    wanted = _quantity(item, qty, uom)
+    _lock_items([item.pk])
+    available = get_available(item_ref)
+    if wanted > available:
+        raise InsufficientStock(
+            f"Only {available} of {item.code} is available to reserve.",
+            details={"available": str(available)},
+        )
+    reservation = Reservation.objects.create(
+        number=next_number("LCK"),
+        item=item,
+        qty_reserved=wanted,
+        source_type=source_type,
+        source_id=source_ref,
+        source_line_id=source_line_ref,
+        required_by=required_by,
+        created_by=user,
+    )
+    left = wanted
+    for balance, free in _free_lots(item):
+        take = min(free, left)
+        ReservationLine.objects.create(
+            reservation=reservation, location=balance.location, batch=balance.batch, qty=take
+        )
+        left -= take
+        if not left:
+            break
+    return ReservationReceipt(reservation.number, wanted, ZERO)
 
 
+def _open_reservation(reservation_ref: str) -> Reservation:
+    """The reservation, re-read under its item's lock."""
+    found = Reservation.objects.filter(number=reservation_ref).first()
+    if found is None:
+        raise DomainError(
+            f"Unknown reservation '{reservation_ref}'.",
+            code="unknown_reservation",
+            status_code=404,
+        )
+    _lock_items([found.item_id])
+    found.refresh_from_db()
+    if found.status not in Reservation.OPEN:
+        raise DomainError(
+            f"{found.number} is {found.get_status_display().lower()} and cannot be changed.",
+            code="reservation_closed",
+        )
+    return found
+
+
+def _within(reservation, qty) -> Decimal:
+    amount = reservation.remaining if qty is None else _quantity(reservation.item, qty)
+    if amount > reservation.remaining:
+        raise _invalid(
+            f"Only {reservation.remaining} is left on {reservation.number}.", "invalid_quantity"
+        )
+    return amount
+
+
+def _set_status(reservation):
+    issued = reservation.qty_issued > 0
+    if reservation.remaining > 0:
+        status = Reservation.Status.PARTIALLY_ISSUED if issued else Reservation.Status.ACTIVE
+    else:
+        status = Reservation.Status.ISSUED if issued else Reservation.Status.RELEASED
+    reservation.status = status
+
+
+@transaction.atomic
 def release(*, reservation_ref: str, qty: Decimal | None = None, reason: str, user=None) -> Release:
     """Free reserved stock; `qty=None` releases everything left. A reason is required."""
     if not reason.strip():
-        raise DomainError("A reason is required.", code="reason_required", status_code=400)
-    if qty is not None:
-        to_base_qty(None, qty)
-    return Release(reservation_ref, qty)
+        raise _invalid("A reason is required.", "reason_required")
+    reservation = _open_reservation(reservation_ref)
+    amount = _within(reservation, qty)
+    left = amount
+    # Newest allocation first, so the oldest stock stays reserved.
+    for line in reservation.lines.order_by("-id"):
+        take = min(line.remaining, left)
+        if take:
+            line.qty_released += take
+            line.save(update_fields=["qty_released"])
+            left -= take
+    reservation.qty_released += amount
+    reservation.released_reason = reason.strip()[:255]
+    reservation.released_at = timezone.now()
+    reservation.released_by = user
+    _set_status(reservation)
+    reservation.save()
+    return Release(reservation.number, amount)
 
 
+@transaction.atomic
 def issue_material(*, reservation_ref: str, qty: Decimal, user=None) -> MovementReceipt:
-    """Issue reserved material to the shop floor. `qty` is in the item's base unit."""
-    return MovementReceipt(f"STUB-ISS-{reservation_ref}", to_base_qty(None, qty))
+    """Issue reserved material: ISSUE movements from its lots, oldest allocation first."""
+    reservation = _open_reservation(reservation_ref)
+    amount = _within(reservation, qty)
+    left, movements = amount, []
+    for line in reservation.lines.select_related("location").order_by("id"):
+        take = min(line.remaining, left)
+        if not take:
+            continue
+        # Mark it used before posting, so the reserved-stock guard lets exactly this much out.
+        line.qty_issued += take
+        line.save(update_fields=["qty_issued"])
+        reservation.qty_issued += take
+        _set_status(reservation)
+        reservation.save()
+        movements.append(
+            post_movement(
+                user=user,
+                item=reservation.item,
+                location=line.location,
+                batch=line.batch,
+                qty=-take,
+                movement_type=StockMovement.Type.ISSUE,
+                source_type=reservation.source_type,
+                source_id=reservation.source_id,
+                source_line_id=reservation.source_line_id,
+            )
+        )
+        left -= take
+    return MovementReceipt(",".join(str(m.pk) for m in movements), amount)
 
 
+@transaction.atomic
 def receive_finished_goods(
     *,
     item_ref: str,
@@ -275,11 +446,155 @@ def receive_finished_goods(
     production_ref: str,
     batch: str = "",
     uom: str | None = None,
+    location: str | None = None,
     user=None,
 ) -> MovementReceipt:
-    """Put finished goods from a production order into stock."""
+    """FG_RECEIPT into a store or warehouse (`location` code; default WH-B)."""
     item = get_item(item_ref)
-    return MovementReceipt(f"STUB-FG-{production_ref}", to_base_qty(item, qty, uom))
+    places = [x for x in stock_locations() if usable(x)]
+    code = (location or "WH-B").upper()
+    place = next((x for x in places if x.code == code), None)
+    if place is None and location is None and places:
+        place = places[0]
+    if place is None:
+        raise _invalid(f"'{code}' is not a store or warehouse.", "unknown_location")
+    amount = _quantity(item, qty, uom)
+    has_cost = StockBalance.objects.filter(item=item).exists()
+    movement = post_movement(
+        user=user,
+        item=item,
+        location=place,
+        batch=batch,
+        qty=amount,
+        movement_type=StockMovement.Type.FG_RECEIPT,
+        source_type="PRODUCTION",
+        source_id=production_ref,
+        unit_cost=None if has_cost else int(item.unit_cost * 100),
+    )
+    return MovementReceipt(str(movement.pk), amount)
+
+
+# ---------- material requests ----------
+
+
+def _lock_request(mr: MaterialRequestData):
+    ids = {get_item(line.item_ref).pk for line in mr.lines}
+    ids.update(line_reservations(mr).values_list("item_id", flat=True))
+    _lock_items(sorted(ids))
+
+
+def _set_shortage(mr, line, item, qty: Decimal, warnings: list[str]):
+    shortage = line_shortage(mr, line.line_ref)
+    if shortage and shortage.status != Shortage.Status.PENDING_PURCHASE:
+        if shortage.qty != qty:
+            warnings.append(
+                f"{item.code}: the shortage is already {shortage.get_status_display()}. "
+                "Check the purchase."
+            )
+        return
+    if qty <= 0:
+        if shortage:
+            shortage.status = Shortage.Status.CANCELLED
+            shortage.save(update_fields=["status", "updated_at"])
+        return
+    shortage = shortage or Shortage(
+        item=item,
+        source_type=mr.source_type,
+        source_id=mr.number,
+        source_line_id=line.line_ref,
+    )
+    shortage.item = item
+    shortage.qty = qty
+    shortage.uom = item.base_uom.symbol
+    shortage.required_by = mr.required_by
+    shortage.priority = mr.priority
+    shortage.demand_type = mr.demand_type
+    shortage.demand_ref = mr.demand_ref
+    shortage.save()
+
+
+@transaction.atomic
+def process_material_request(mr: MaterialRequestData, *, user=None) -> dict:
+    """Reserve what can be reserved and record the rest as shortages. Safe to run again."""
+    if mr.status != "OPEN":
+        raise DomainError(f"{mr.number} is {mr.status.lower()}.", code="mr_not_open")
+    # Convert every line first, so a bad unit fails before anything is reserved.
+    wanted = {line.line_ref: line_qty(line) for line in mr.lines}
+    _lock_request(mr)
+    reservations, warnings = [], []
+    for line in mr.lines:
+        item, required = wanted[line.line_ref]
+        reserved, issued = line_covered(mr, line.line_ref)
+        need = max(required - reserved - issued, ZERO)
+        take = max(min(need, get_available(line.item_ref)), ZERO)
+        if take:
+            result = reserve(
+                item_ref=line.item_ref,
+                qty=take,
+                source_type=mr.source_type,
+                source_ref=mr.number,
+                source_line_ref=line.line_ref,
+                required_by=mr.required_by,
+                user=user,
+            )
+            reservations.append(result.reservation_ref)
+        _set_shortage(mr, line, item, need - take, warnings)
+    return {
+        "reservations": reservations,
+        "warnings": warnings,
+        **get_mr_material_status(mr),
+    }
+
+
+@transaction.atomic
+def handle_mr_change(mr: MaterialRequestData, *, user=None) -> list[str]:
+    """Call after a request is edited, cancelled or closed. Returns warnings for the user."""
+    _lock_request(mr)
+    warnings: list[str] = []
+    lines = {line.line_ref: line for line in mr.lines}
+    is_open = mr.status == "OPEN"
+    where = Q(source_type=mr.source_type, source_id=mr.number)
+    shortages = list(Shortage.objects.filter(where).exclude(status__in=Shortage.CLOSED))
+    processed = line_reservations(mr).exists() or bool(shortages)
+
+    def dropped(line_ref, item_ref):
+        return not is_open or line_ref not in lines or lines[line_ref].item_ref != item_ref
+
+    for res in line_reservations(mr).filter(status__in=Reservation.OPEN).select_related("item"):
+        if dropped(res.source_line_id, res.item.ref):
+            reason = "Line removed or changed" if is_open else f"Request {mr.status.lower()}"
+            release(reservation_ref=res.number, reason=reason, user=user)
+    for shortage in shortages:
+        if not dropped(shortage.source_line_id, shortage.item.ref):
+            continue
+        if shortage.status == Shortage.Status.PENDING_PURCHASE:
+            shortage.status = Shortage.Status.CANCELLED
+            shortage.save(update_fields=["status", "updated_at"])
+        else:
+            warnings.append(
+                f"{shortage.item.code}: already {shortage.get_status_display()}. "
+                "Cancel the purchase or keep it as stock."
+            )
+    if not is_open or not processed:
+        return warnings
+
+    for line in mr.lines:
+        _, required = line_qty(line)
+        reserved, issued = line_covered(mr, line.line_ref)
+        excess = min(reserved + issued - required, reserved)
+        newest = line_reservations(mr, line.line_ref).filter(status__in=Reservation.OPEN)
+        for res in newest.order_by("-id"):
+            if excess <= 0:
+                break
+            take = min(res.remaining, excess)
+            release(
+                reservation_ref=res.number,
+                qty=take,
+                reason="Requested quantity reduced",
+                user=user,
+            )
+            excess -= take
+    return warnings + process_material_request(mr, user=user)["warnings"]
 
 
 @transaction.atomic
