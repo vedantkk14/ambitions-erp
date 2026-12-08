@@ -8,7 +8,6 @@ import { downloadText, fileSize } from "./parse";
 import { t, type I18nKey } from "../../i18n";
 import type { ImportRecord } from "../../types";
 
-const MODE: Record<ImportRecord["mode"], I18nKey> = { upsert: "imp.mode.upsert", qty_only: "imp.mode.qtyOnly", add_only: "imp.mode.addOnly" };
 const TONE = { Completed: "success", Partial: "warning", Failed: "danger" } as const;
 const STATUS: Record<ImportRecord["status"], I18nKey> = { Completed: "imp.status.completed", Partial: "imp.status.partial", Failed: "imp.status.failed" };
 
@@ -27,7 +26,7 @@ export function RecentImports() {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2"><p className="truncate font-medium">{r.fileName}</p><StatusChip status={r.status} tone={TONE[r.status]} label={t(STATUS[r.status])} /></div>
                 <p className="text-[11px] text-muted-foreground">{exactTime(r.at)} · {r.user}</p>
-                <p className="mt-1 text-[12px]">{t(MODE[r.mode])} · {t("imp.okFailed", { ok: r.ok, failed: r.failed })}</p>
+                <p className="mt-1 text-[12px]">{t("imp.okFailed", { ok: r.ok, failed: r.failed })}</p>
                 <Downloads r={r} />
               </div>
             </li>
@@ -36,14 +35,13 @@ export function RecentImports() {
       ) : (
         <div className="desktop-table">
           <table>
-            <thead><tr><th>{t("imp.col.date")}</th><th>{t("imp.col.file")}</th><th>{t("imp.col.user")}</th><th>{t("imp.mode")}</th><th className="text-end">{t("imp.col.rows")}</th><th>{t("inv.col.status")}</th><th><span className="sr-only">{t("imp.col.downloads")}</span></th></tr></thead>
+            <thead><tr><th>{t("imp.col.date")}</th><th>{t("imp.col.file")}</th><th>{t("imp.col.user")}</th><th className="text-end">{t("imp.col.rows")}</th><th>{t("inv.col.status")}</th><th><span className="sr-only">{t("imp.col.downloads")}</span></th></tr></thead>
             <tbody>
               {q.data.map((r) => (
                 <tr key={r.id}>
                   <td>{exactTime(r.at)}</td>
                   <td><span className="block max-w-60 truncate font-medium" title={r.fileName}>{r.fileName}</span><span className="text-[10px] text-muted-foreground">{fileSize(r.size)}</span></td>
                   <td>{r.user}</td>
-                  <td>{t(MODE[r.mode])}</td>
                   <td className="text-end tabular-nums"><span className="text-positive">{r.ok}</span> / <span className={r.failed ? "text-[#b4441f]" : undefined}>{r.failed}</span></td>
                   <td><StatusChip status={r.status} tone={TONE[r.status]} label={t(STATUS[r.status])} /></td>
                   <td><Downloads r={r} /></td>

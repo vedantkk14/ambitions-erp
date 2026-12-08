@@ -10,15 +10,16 @@ import { formatMoney } from "../../procurement/lib/format";
 import { inventoryApi, locationName } from "../api";
 import { inventoryKey, useInventorySummary, useRefreshInventory } from "../hooks";
 import { relativeTime } from "../lib/inventory";
-import { exactTime, formatStockQty, ReorderNotSet, StockStatusChip } from "../components";
+import { formatStockQty, Qty, ReorderNotSet, StockStatusChip } from "../components";
 import { ItemSheet } from "./ItemSheet";
 import { t } from "../i18n";
-import { ITEM_TYPES, LOCATIONS, type InventoryItem, type StockStatus } from "../types";
+import { ITEM_TYPES, LOCATIONS, type InventoryItem } from "../types";
 
 const TYPE_LABEL = { RM: "inv.type.RM", FG: "inv.type.FG", Consumable: "inv.type.Consumable", Spare: "inv.type.Spare" } as const;
 const compactFmt = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 });
 const compactAed = (fils: number) => `AED ${compactFmt.format(fils / 100)}`;
 const STATUS_LABEL = { available: "inv.status.available", low: "inv.status.low", out: "inv.status.out", check: "inv.status.check" } as const;
+const FILTER_STATUSES = ["available", "low", "out"] as const;
 
 export function InventoryOverview() {
   const { can } = useMe();
@@ -28,7 +29,7 @@ export function InventoryOverview() {
   const [params, setParams] = useSearchParams();
   const [selected, setSelected] = useState<InventoryItem | null>(null);
   const status = params.get("status") ?? "";
-  const incoming = params.get("incoming") ?? "";
+  const inspection = params.get("inspection") ?? "";
   const importId = params.get("import") ?? "";
 
   const columns: ListColumn<InventoryItem>[] = [
@@ -41,20 +42,22 @@ export function InventoryOverview() {
     { id: "spec", header: t("inv.col.spec"), cell: (i) => i.spec ? <span className="block max-w-48 truncate text-muted-foreground" title={i.spec}>{i.spec}</span> : <span className="text-muted-foreground">—</span>, csv: (i) => i.spec },
     {
       id: "location", header: t("inv.col.location"), sortKey: "location",
-      cell: (i) => <span title={locationName(i.location)}>{i.location}{i.stock.length > 1 && <span className="count-chip !inline-flex">+{i.stock.length - 1}</span>}</span>,
-      csv: (i) => i.stock.map((s) => `${s.location}:${s.qty}`).join("; "),
+      cell: (i) => {
+        const places = new Set(i.stock.map((s) => s.location)).size;
+        return <span title={locationName(i.location)}>{i.location}{places > 1 && !params.get("location") && <span className="count-chip !inline-flex">+{places - 1}</span>}</span>;
+      },
+      csv: (i) => i.stock.map((s) => `${s.location}${s.batch ? `/${s.batch}` : ""}:${s.qty}`).join("; "),
     },
-    { id: "qty", header: t("inv.col.available"), sortKey: "qty", align: "end", cell: (i) => <span className={cn(i.qty < 0 && "font-medium text-[#b4441f]")}>{formatStockQty(i.qty, i.uom)}</span>, csv: (i) => `${i.qty} ${i.uom}` },
+    ...(["onHand", "locked", "inInspection", "available"] as const).map((key): ListColumn<InventoryItem> => ({
+      id: key, header: t(`inv.col.${key}`), sortKey: key, align: "end",
+      cell: (i) => <Qty qty={i[key]} item={i} className={cn(key === "available" && "font-semibold", (key === "locked" || key === "inInspection") && !i[key] && "text-muted-foreground")} />,
+      csv: (i) => `${i[key]} ${i.uom}`,
+    })),
     ...(showValue ? [{ id: "value", header: t("inv.col.value"), sortKey: "valueFils", align: "end" as const, cell: (i: InventoryItem) => formatMoney(i.valueFils), csv: (i: InventoryItem) => ((i.valueFils ?? 0) / 100).toFixed(2) }] : []),
     {
       id: "status", header: t("inv.col.status"),
       cell: (i) => <span className="inline-flex items-center gap-1.5"><StockStatusChip status={i.status} />{i.reorderLevel == null && i.status !== "check" && <ReorderNotSet />}</span>,
       csv: (i) => t(STATUS_LABEL[i.status]),
-    },
-    {
-      id: "updated", header: t("inv.col.updated"), sortKey: "updatedAt",
-      cell: (i) => <Tip label={exactTime(i.updatedAt)}><time dateTime={i.updatedAt} className="text-muted-foreground" tabIndex={-1}>{relativeTime(i.updatedAt)}</time></Tip>,
-      csv: (i) => i.updatedAt,
     },
   ];
 
@@ -64,19 +67,19 @@ export function InventoryOverview() {
     {
       key: "value", label: t("inv.kpi.value"), value: dash || s.valueFils == null ? "—" : compactAed(s.valueFils),
       detail: dash ? "" : s.valueFils == null ? t("inv.kpi.valueHidden") : t("inv.kpi.valueDetail", { n: s.locations }),
-      active: !status && !incoming, onClick: () => setParams({ status: null, incoming: null, page: null }),
+      active: !status && !inspection, onClick: () => setParams({ status: null, inspection: null, page: null }),
     },
     {
       key: "low", label: t("inv.kpi.low"), value: dash ? "—" : String(s.low), detail: t("inv.kpi.lowDetail"),
-      active: status === "low", onClick: () => setParams({ status: status === "low" ? null : "low", incoming: null, page: null }),
-    },
-    {
-      key: "inbound", label: t("inv.kpi.inbound"), value: dash ? "—" : String(s.inbound), detail: t("inv.kpi.inboundDetail"),
-      active: incoming === "1", onClick: () => setParams({ incoming: incoming ? null : "1", status: null, page: null }),
+      active: status === "low", onClick: () => setParams({ status: status === "low" ? null : "low", inspection: null, page: null }),
     },
     {
       key: "out", label: t("inv.kpi.out"), value: dash ? "—" : String(s.out), detail: t("inv.kpi.outDetail"),
-      active: status === "out", onClick: () => setParams({ status: status === "out" ? null : "out", incoming: null, page: null }),
+      active: status === "out", onClick: () => setParams({ status: status === "out" ? null : "out", inspection: null, page: null }),
+    },
+    {
+      key: "inspection", label: t("inv.kpi.inspection"), value: dash ? "—" : String(s.inInspection), detail: t("inv.kpi.inspectionDetail"),
+      active: inspection === "1", onClick: () => setParams({ inspection: inspection ? null : "1", status: null, page: null }),
     },
   ];
 
@@ -126,8 +129,8 @@ export function InventoryOverview() {
         statusTabs={[{ value: "", label: t("inv.tab.all") }, ...ITEM_TYPES.map((x) => ({ value: x, label: t(TYPE_LABEL[x]) }))]}
         filters={[
           { key: "location", label: t("inv.col.location"), options: LOCATIONS.map((l) => ({ value: l.code, label: l.code })) },
-          { key: "status", label: t("inv.col.status"), options: (Object.keys(STATUS_LABEL) as StockStatus[]).map((x) => ({ value: x, label: t(STATUS_LABEL[x]) })) },
-          { key: "incoming", label: t("inv.filter.inbound"), options: [{ value: "1", label: t("inv.kpi.inboundDetail") }] },
+          { key: "status", label: t("inv.col.status"), options: FILTER_STATUSES.map((x) => ({ value: x, label: t(STATUS_LABEL[x]) })) },
+          { key: "inspection", label: t("inv.col.inInspection"), options: [{ value: "1", label: t("inv.kpi.inspectionDetail") }] },
         ]}
         toolbarExtra={
           <span className="inv-updated">
@@ -148,9 +151,10 @@ export function InventoryOverview() {
               <span className="order-link">{i.sku}</span>
               <StockStatusChip status={i.status} />
             </div>
-            <p className={cn("inv-card-qty", i.qty < 0 && "text-[#b4441f]")}>{formatStockQty(i.qty, i.uom)}</p>
+            <p className="inv-card-qty">{formatStockQty(i.available, i.uom)}</p>
+            <p className="text-[11px] text-muted-foreground">{t("inv.col.onHand")} {formatStockQty(i.onHand, i.uom)} · {t("inv.col.locked")} {formatStockQty(i.locked, i.uom)}{i.inInspection > 0 && ` · ${t("inv.col.inInspection")} ${formatStockQty(i.inInspection, i.uom)}`}</p>
             <p className="truncate text-[13px] font-medium">{i.name}</p>
-            <p className="text-[11px] text-muted-foreground">{locationName(i.location)}{i.stock.length > 1 && ` +${i.stock.length - 1}`}{showValue && i.valueFils != null && ` · ${formatMoney(i.valueFils)}`}</p>
+            <p className="text-[11px] text-muted-foreground">{locationName(i.location)}{showValue && i.valueFils != null && ` · ${formatMoney(i.valueFils)}`}</p>
           </div>
         )}
       />

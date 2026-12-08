@@ -3,8 +3,8 @@
  * Money in integer fils; quantities never summed across different UOMs.
  */
 import {
-  IMPORT_FIELDS, ITEM_TYPES, LOCATIONS, REQUIRED_FIELDS, UOMS,
-  type ColumnMapping, type ImportField, type ImportMode, type ItemType, type ReviewRow, type RowIssue, type StockStatus,
+  IMPORT_FIELDS, LOCATIONS, REQUIRED_FIELDS, UOMS,
+  type ColumnMapping, type ImportField, type ReviewRow, type RowIssue, type StockStatus,
 } from "../types";
 
 /* ---------- Status & value ---------- */
@@ -66,14 +66,11 @@ export const normalizeHeader = (h: unknown) => cleanText(h).toLowerCase().replac
 
 const ALIASES: Record<ImportField, string[]> = {
   sku: ["sku", "itemcode", "code", "partno", "partnumber", "itemno"],
-  name: ["material", "name", "itemname", "materialname", "description"],
-  qty: ["qty", "quantity", "onhand", "stock", "available", "qtyavailable"],
+  qty: ["qty", "quantity", "onhand", "stock", "openingqty"],
   uom: ["uom", "unit", "units", "unitofmeasure"],
   location: ["location", "warehouse", "bin", "store"],
-  type: ["type", "itemtype", "category"],
-  spec: ["spec", "specification", "specs", "details"],
+  batch: ["batch", "batchno", "heat", "heatno", "batchheatno", "lot", "lotno"],
   unitCost: ["unitcost", "cost", "rate", "unitprice", "costaed"],
-  reorderLevel: ["reorderlevel", "reorder", "minstock", "minimumstock", "reorderqty"],
 };
 
 /** Match headers to fields by alias (case/space-insensitive); a column is used at most once. */
@@ -92,15 +89,6 @@ export function autoMap(headers: unknown[]): ColumnMapping {
 
 export const missingRequired = (m: ColumnMapping) => REQUIRED_FIELDS.filter((f) => m[f] == null);
 
-export function parseType(raw: string): ItemType | null | undefined {
-  const v = normalizeHeader(raw);
-  if (!v) return null;
-  if (["rm", "rawmaterial", "rawmaterials", "raw"].includes(v)) return "RM";
-  if (["fg", "finishedgood", "finishedgoods", "finished"].includes(v)) return "FG";
-  if (["consumable", "consumables"].includes(v)) return "Consumable";
-  if (["spare", "spares", "sparepart", "spareparts"].includes(v)) return "Spare";
-  return ITEM_TYPES.find((t) => t.toLowerCase() === v) ?? undefined;
-}
 export function parseUom(raw: string): string | undefined {
   const v = raw.trim().toLowerCase();
   return UOMS.find((u) => u.toLowerCase() === v);
@@ -112,44 +100,48 @@ export function parseLocation(raw: string): string | undefined {
 
 export interface ExistingItem {
   sku: string;
-  /** Total qty across locations. */
-  qty: number;
+  name: string;
   uom: string;
+  batchTracked: boolean;
+  /** Weighted average, fils per base UOM. */
   unitCostFils: number;
-  /** Qty per location code; an imported row sets the qty at its location. */
-  byLocation?: Record<string, number>;
+  /** Current balance keyed by `balanceKey(location, batch)`. */
+  balances: Record<string, number>;
+  /** Locked quantity, same keys. */
+  locked?: Record<string, number>;
 }
 
-/** Current qty at the row's location (or the total if per-location data isn't available). */
-export const qtyAt = (item: ExistingItem, location?: string) =>
-  item.byLocation && location ? item.byLocation[location] ?? 0 : item.qty;
+export const balanceKey = (location: string, batch: string) => `${location}|${batch.toLowerCase()}`;
 
 /**
  * Turn raw rows into reviewed rows: errors skip the row, warnings don't.
- * A row's qty is the stock at its location (stock-take semantics).
+ * A row's qty is the counted stock for its item + location + batch.
  * `existing` is keyed by lower-cased SKU (SKUs match case-insensitively).
  */
-export function buildReview(rows: unknown[][], mapping: ColumnMapping, mode: ImportMode, existing: Map<string, ExistingItem>): ReviewRow[] {
+export function buildReview(rows: unknown[][], mapping: ColumnMapping, existing: Map<string, ExistingItem>): ReviewRow[] {
   const cell = (r: unknown[], f: ImportField) => (mapping[f] == null ? undefined : r[mapping[f]!]);
-  const skuCounts = new Map<string, number>();
+  const rowKey = (r: unknown[]) => {
+    const sku = cleanText(cell(r, "sku")).toLowerCase();
+    if (!sku) return "";
+    const raw = cleanText(cell(r, "location"));
+    const batch = existing.get(sku)?.batchTracked ? cleanText(cell(r, "batch")) : "";
+    return `${sku}|${balanceKey(parseLocation(raw) ?? raw, batch)}`;
+  };
+  const counts = new Map<string, number>();
   for (const r of rows) {
-    const k = cleanText(cell(r, "sku")).toLowerCase();
-    if (k) skuCounts.set(k, (skuCounts.get(k) ?? 0) + 1);
+    const k = rowKey(r);
+    if (k) counts.set(k, (counts.get(k) ?? 0) + 1);
   }
 
   return rows.map((r, i) => {
     const errors: RowIssue[] = [];
     const warnings: RowIssue[] = [];
     const sku = cleanText(cell(r, "sku"));
-    const name = cleanText(cell(r, "name"));
     const rawQty = cell(r, "qty");
     const qty = cleanNumber(rawQty);
     const rawUom = cleanText(cell(r, "uom"));
     const rawLoc = cleanText(cell(r, "location"));
-    const rawType = cleanText(cell(r, "type"));
-    const spec = cleanText(cell(r, "spec"));
     const cost = cleanNumber(cell(r, "unitCost"));
-    const reorder = cleanNumber(cell(r, "reorderLevel"));
 
     for (const f of REQUIRED_FIELDS) if (!cleanText(cell(r, f))) errors.push({ code: "missing", field: f });
     if (qty !== null && Number.isNaN(qty)) errors.push({ code: "qtyNaN", value: cleanText(rawQty) });
@@ -159,32 +151,30 @@ export function buildReview(rows: unknown[][], mapping: ColumnMapping, mode: Imp
     if (rawUom && !uom) errors.push({ code: "unknownUom", value: rawUom });
     const location = rawLoc ? parseLocation(rawLoc) : undefined;
     if (rawLoc && !location) errors.push({ code: "unknownLocation", value: rawLoc });
-    const type = parseType(rawType);
-    if (rawType && type === undefined) errors.push({ code: "unknownType", value: rawType });
     if (cost !== null && (Number.isNaN(cost) || cost < 0)) errors.push({ code: "badNumber", field: "unitCost", value: cleanText(cell(r, "unitCost")) });
-    if (reorder !== null && (Number.isNaN(reorder) || reorder < 0)) errors.push({ code: "badNumber", field: "reorderLevel", value: cleanText(cell(r, "reorderLevel")) });
 
-    const key = sku.toLowerCase();
-    if (key && (skuCounts.get(key) ?? 0) > 1) errors.push({ code: "dupSku" });
-    const found = key ? existing.get(key) : undefined;
-    if (mode === "qty_only" && sku && !found) errors.push({ code: "notFound" });
-    if (mode === "add_only" && found) errors.push({ code: "exists" });
+    const found = sku ? existing.get(sku.toLowerCase()) : undefined;
+    if (sku && !found) errors.push({ code: "notFound", value: sku });
     if (found && uom && found.uom !== uom) errors.push({ code: "uomMismatch", value: `${found.uom} → ${uom}` });
+    const batch = found?.batchTracked ? cleanText(cell(r, "batch")) : "";
+    if (found?.batchTracked && !batch) errors.push({ code: "batchRequired" });
+    const k = rowKey(r);
+    if (k && (counts.get(k) ?? 0) > 1) errors.push({ code: "dupRow" });
 
-    const oldQty = found ? qtyAt(found, location) : undefined;
+    const oldQty = found && location ? found.balances[balanceKey(location, batch)] : undefined;
+    const locked = found && location ? found.locked?.[balanceKey(location, batch)] ?? 0 : 0;
+    if (locked && qty != null && qty < locked) errors.push({ code: "belowLocked", value: `${locked} ${found!.uom}` });
     if (!errors.length) {
       if (oldQty && qty != null && Math.abs(qty - oldQty) / oldQty > 0.5) warnings.push({ code: "bigChange" });
-      if (cost === null && mode !== "qty_only") warnings.push({ code: "noCost" });
-      if (!spec && mode !== "qty_only") warnings.push({ code: "noSpec" });
+      if (cost === null && qty != null && qty > (oldQty ?? 0)) warnings.push({ code: "noCost" });
     }
 
     return {
       line: i + 2,
-      kind: errors.length ? "error" : found ? "update" : "new",
-      sku: found?.sku ?? sku, name, qty: qty != null && !Number.isNaN(qty) ? qty : null,
-      uom: uom ?? rawUom, location: location ?? rawLoc, type: type ?? null, spec,
+      kind: errors.length ? "error" : oldQty === undefined ? "new" : "update",
+      sku: found?.sku ?? sku, name: found?.name ?? "", qty: qty != null && !Number.isNaN(qty) ? qty : null,
+      uom: uom ?? rawUom, location: location ?? rawLoc, batch,
       unitCostFils: cost != null && !Number.isNaN(cost) ? Math.round(cost * 100) : null,
-      reorderLevel: reorder != null && !Number.isNaN(reorder) ? reorder : null,
       oldQty,
       errors, warnings,
     };
@@ -201,12 +191,12 @@ export function reviewSummary(rows: ReviewRow[]) {
   };
 }
 
-/** Change in stock value (fils) if the valid rows are imported. Unknown cost → existing cost (or 0). */
+/** Change in stock value (fils): added stock at the row's cost, removed stock at average cost. */
 export function valueImpactFils(rows: ReviewRow[], existing: Map<string, ExistingItem>): number {
   return rows.filter((r) => r.kind !== "error").reduce((sum, r) => {
-    const old = existing.get(r.sku.toLowerCase());
-    const cost = r.unitCostFils ?? old?.unitCostFils ?? 0;
-    const before = old ? itemValueFils(qtyAt(old, r.location), old.unitCostFils) : 0;
-    return sum + itemValueFils(r.qty ?? 0, cost) - before;
+    const item = existing.get(r.sku.toLowerCase())!;
+    const delta = (r.qty ?? 0) - (r.oldQty ?? 0);
+    const cost = delta > 0 ? r.unitCostFils ?? item.unitCostFils : item.unitCostFils;
+    return sum + Math.round(delta * cost);
   }, 0);
 }
