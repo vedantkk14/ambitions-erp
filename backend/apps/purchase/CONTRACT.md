@@ -16,6 +16,30 @@ still have something to order, earliest `required_by` first.
 | `required_by`, `priority` | date or `None`; Normal, High or Urgent |
 | `est_rate` | fils per base unit, or `None` |
 | `shortage_ids` | inventory shortages this line covers |
+| `rfq_number` | the active RFQ holding this line, or empty |
+
+## `selectors.get_selected_lines_for_po(rfq) -> list[dict]`
+
+For purchase orders (Stage 5): the winning quantities of an `RFQ` instance, one group per supplier.
+Empty unless the RFQ is EVALUATED.
+
+| Key | Meaning |
+| --- | --- |
+| `supplier_code`, `supplier_name`, `quote_ref` | one group per supplier |
+| `currency`, `fx_rate_to_aed` | quote currency and the rate frozen when the quote was entered |
+| `payment_terms`, `delivery_terms` | as quoted |
+| `lines[]` | `rfq_line`, `pr_line_ref`, `item_ref`, `sku`, `qty`, `uom` (base unit), |
+| | `unit_price` (minor units of `currency` per `quoted_uom`), `quoted_uom`, `conversion`, |
+| | `price_aed` (fils per base unit), `total_aed` (fils), `expected_delivery`, `required_by` |
+
+## RFQ reads and writes
+
+Reads (`selectors.py`): `compare_rfq(rfq)`, `suggest_suppliers(item_ids)`.
+Writes (`services.py`): `create_rfq`, `send_rfq`, `send_reminder`, `mark_no_response`,
+`mark_declined`, `expire_quotes`, `record_quote`, `import_quote_excel`, `select_winners`,
+`select_recommended`, `cancel_rfq`. A requisition line sits in at most one active RFQ, and its
+requisition cannot be cancelled meanwhile (`in_rfq`). Blacklisted suppliers, expired quotes and
+non-responders cannot be selected.
 
 ## Other reads (`selectors.py`)
 
@@ -43,5 +67,5 @@ The creator and the submitter cannot approve. `purchase_requisition.approve` cov
 
 ## Still to come
 
-Stage 4 adds suppliers (`suggested_supplier` is empty text until then) and minimum order
-quantities. Stage 5 sets `qty_ordered` and the PARTIALLY_ORDERED, ORDERED and CLOSED statuses.
+Stage 5 sets `qty_ordered` and the PARTIALLY_ORDERED, ORDERED and CLOSED statuses.
+Minimum order quantities are stored on `ItemSupplier` but not yet used to round suggestions.

@@ -1,0 +1,37 @@
+import { createI18n } from "../../../../lib/i18n";
+
+const en = {
+  "rfq.title": "RFQs", "rfq.new": "New RFQ", "rfq.empty": "No RFQs yet", "rfq.emptyBody": "Create one from approved requisition lines.",
+  "rfq.search": "Search number, item, supplier…",
+  "rfq.status.DRAFT": "Draft", "rfq.status.SENT": "Sent", "rfq.status.PARTLY_RECEIVED": "Partly received", "rfq.status.ALL_RECEIVED": "All received",
+  "rfq.status.EVALUATED": "Evaluated", "rfq.status.CLOSED": "Closed", "rfq.status.CANCELLED": "Cancelled",
+  "rfq.entry.PENDING": "Pending", "rfq.entry.SENT": "Sent", "rfq.entry.RECEIVED": "Received", "rfq.entry.NO_RESPONSE": "No response",
+  "rfq.entry.EXPIRED": "Expired", "rfq.entry.DECLINED": "Declined",
+  "rfq.kpi.awaiting": "Awaiting replies", "rfq.kpi.ready": "Ready to compare", "rfq.kpi.overdue": "Overdue replies", "rfq.kpi.evaluated": "Evaluated",
+  "rfq.number": "RFQ", "rfq.subject": "Title", "rfq.replyBy": "Reply by", "rfq.replies": "Replies", "rfq.supplier": "Supplier", "rfq.item": "Item",
+  "rfq.overdue": "Overdue", "rfq.replyByUpTo": "Reply by up to", "rfq.createdBy": "Created by", "rfq.deliverTo": "Deliver to", "rfq.terms": "Terms and notes",
+  "rfq.step1": "Lines", "rfq.step2": "Suppliers", "rfq.step3": "Terms", "rfq.step4": "Review", "rfq.next": "Next", "rfq.back": "Back",
+  "rfq.createSend": "Create and send", "rfq.noOpenLines": "No approved requisition lines are waiting for an RFQ.",
+  "rfq.preferred": "Preferred", "rfq.onHold": "On hold", "rfq.noMapping": "Not mapped to these items", "rfq.leadDays": "{n} days", "rfq.select": "Select {name}",
+  "rfq.anyLocation": "Not specified", "rfq.addSuppliers": "Send to suppliers", "rfq.send": "Send",
+  "rfq.cancel": "Cancel RFQ", "rfq.cancelBody": "Its requisition lines become available for a new RFQ.",
+  "rfq.tab.suppliers": "Suppliers", "rfq.tab.compare": "Comparison", "rfq.tab.chain": "Documents", "rfq.tab.activity": "Activity",
+  "rfq.daysLeft": "{n} day(s) left", "rfq.dueToday": "Due today", "rfq.daysOver": "{n} day(s) overdue", "rfq.reminders": "{n} reminder(s)",
+  "rfq.validUntil": "Valid until {date}", "rfq.enteredBy": "Entered by {name}",
+  "rfq.enter": "Enter quote", "rfq.editQuote": "Edit quote", "rfq.upload": "Upload Excel", "rfq.template": "Excel template", "rfq.pdf": "PDF",
+  "rfq.attachment": "Quotation file", "rfq.remind": "Remind", "rfq.noResponse": "No response", "rfq.decline": "Declined",
+  "rfq.rowError": "Row {row}: {error}",
+  "rfq.quoteFor": "Quote from {name}", "rfq.quoteRef": "Quote reference", "rfq.quoteDate": "Quote date", "rfq.valid": "Valid until",
+  "rfq.currency": "Currency", "rfq.payment": "Payment terms", "rfq.delivery": "Delivery terms", "rfq.canSupply": "Can supply",
+  "rfq.unitPrice": "Unit price", "rfq.quotedUnit": "Quoted unit", "rfq.conversion": "Stock units per quoted unit", "rfq.lead": "Lead (days)",
+  "rfq.remarks": "Remarks", "rfq.attach": "Supplier's quotation (required)", "rfq.attached": "Attached: {name}. Choose a file to replace it.",
+  "rfq.attachFirst": "Attach the supplier's quotation.", "rfq.saveQuote": "Save quote", "rfq.requiredBy": "Required by",
+  "rfq.noQuotes": "No quotes to compare yet.", "rfq.original": "Original currency", "rfq.hideLate": "Hide late offers", "rfq.totals": "Show totals",
+  "rfq.onTime": "On time", "rfq.late": "Late {n} day(s)", "rfq.lowest": "Lowest", "rfq.fastest": "Fastest", "rfq.recommended": "Recommended",
+  "rfq.notQuoted": "Not quoted", "rfq.cannotSupply": "Cannot supply", "rfq.excluded": "Not selectable", "rfq.pick": "Choose {supplier} for {item}",
+  "rfq.split": "Split quantity", "rfq.splitQty": "Quantity from {supplier}", "rfq.saveSelection": "Save selection", "rfq.acceptAll": "Accept all recommended",
+  "rfq.reasonTitle": "Why this choice?", "rfq.reasonLabel": "Reason (not the lowest price, or late)", "rfq.confirm": "Confirm",
+  "rfq.totalRow": "Total quoted", "rfq.linesQuoted": "{n} line(s)", "rfq.selected": "Selected", "rfq.choose": "Select",
+} as const;
+
+export const { t } = createI18n(en);

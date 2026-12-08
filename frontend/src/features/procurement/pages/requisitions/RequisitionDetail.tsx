@@ -44,6 +44,7 @@ function LinesTable({ pr }: { pr: Requisition }) {
               <td>
                 <SourceChip source={l.source} />
                 {sources(l).map((s) => <a key={s} className="order-link block" href={mrHref(s)}>{s}</a>)}
+                {l.rfq_number && <a className="order-link block" href={`#${procurementPath("rfqs", l.rfq_number)}`}>{l.rfq_number}</a>}
               </td>
             </tr>
           ))}

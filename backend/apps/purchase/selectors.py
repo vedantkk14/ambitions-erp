@@ -132,6 +132,12 @@ def item_options() -> list[dict]:
     return result
 
 
+def rfq_number_of(line) -> str:
+    """The RFQ currently holding this requisition line, if any."""
+    held = line.rfq_lines.filter(is_active=True).select_related("rfq").first()
+    return held.rfq.number if held else ""
+
+
 def get_approved_pr_lines() -> list[dict]:
     """Lines of approved requisitions still to be ordered, for RFQs and purchase orders."""
     lines = (
@@ -154,7 +160,16 @@ def get_approved_pr_lines() -> list[dict]:
             "priority": x.requisition.priority,
             "est_rate": x.est_rate,
             "shortage_ids": [s.shortage_id for s in x.shortages.all() if s.is_active],
+            "rfq_number": rfq_number_of(x),
         }
         for x in lines
         if x.qty > x.qty_ordered
     ]
+
+
+# RFQ reads are part of this public API.
+from .rfq_selectors import (  # noqa: E402, F401
+    compare_rfq,
+    get_selected_lines_for_po,
+    suggest_suppliers,
+)

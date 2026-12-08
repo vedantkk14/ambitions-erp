@@ -69,6 +69,7 @@ def _line(line) -> dict:
             for x in links
         ],
         "qty_ordered": float(line.qty_ordered),
+        "rfq_number": selectors.rfq_number_of(line),
         "notes": line.notes,
     }
 

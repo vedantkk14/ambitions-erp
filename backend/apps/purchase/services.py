@@ -288,6 +288,8 @@ def cancel_pr(number, *, version, user=None) -> PurchaseRequisition:
     pr = _locked(number, version)
     if any(x.qty_ordered > 0 for x in _lines(pr)):
         raise _error("Lines already ordered: cancel the order first.", "already_ordered", 409)
+    if any(x.rfq_lines.filter(is_active=True).exists() for x in _lines(pr)):
+        raise _error("Lines are in an RFQ: cancel the RFQ first.", "in_rfq", 409)
     _require(pr, (Status.DRAFT, Status.SUBMITTED, Status.APPROVED, Status.REJECTED), "cancelled")
     for line in _lines(pr):
         _release_links(line, user)
@@ -357,3 +359,19 @@ def lock_instead(number, line_id, *, version, user=None) -> PurchaseRequisition:
         pr.status = Status.CANCELLED
         _event(pr, "Cancelled", user, "Everything was covered from stock.")
     return _save(pr, user)
+
+
+# RFQ writes are part of this public API.
+from .rfq_services import (  # noqa: E402, F401
+    cancel_rfq,
+    create_rfq,
+    expire_quotes,
+    import_quote_excel,
+    mark_declined,
+    mark_no_response,
+    record_quote,
+    select_recommended,
+    select_winners,
+    send_reminder,
+    send_rfq,
+)

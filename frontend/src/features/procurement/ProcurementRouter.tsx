@@ -16,6 +16,10 @@ import { PendingPurchase } from "../inventory/pages/PendingPurchase";
 import { RequisitionList } from "./pages/requisitions/RequisitionList";
 import { RequisitionDetail } from "./pages/requisitions/RequisitionDetail";
 import { RequisitionFormPage } from "./pages/requisitions/RequisitionForm";
+import { RfqList } from "./pages/rfq/RfqList";
+import { RfqWizard } from "./pages/rfq/RfqWizard";
+import { RfqDetail } from "./pages/rfq/RfqDetail";
+import { QuoteEntry } from "./pages/rfq/QuoteEntry";
 import { t } from "./i18n";
 import "./procurement.css";
 
@@ -27,7 +31,7 @@ import "./procurement.css";
  */
 export function ProcurementRouter() {
   const { segments } = useHashRoute();
-  const [, slug = "dashboard", a, b] = segments;
+  const [, slug = "dashboard", a, b, c] = segments;
   useEffect(installLinkGuard, []);
 
   let page: ReactNode;
@@ -45,6 +49,8 @@ export function ProcurementRouter() {
     page = <PendingPurchase />;
   } else if (slug === "requisitions") {
     page = !a ? <RequisitionList /> : a === "new" ? <RequisitionFormPage key="new" /> : b === "edit" ? <RequisitionFormPage key={a} id={a} /> : <RequisitionDetail key={a} id={a} />;
+  } else if (slug === "rfqs") {
+    page = !a ? <RfqList /> : a === "new" ? <RfqWizard /> : b === "quote" && c ? <QuoteEntry key={`${a}-${c}`} number={a} entryId={Number(c)} /> : <RfqDetail key={a} id={a} />;
   } else {
     page = <PlaceholderPage title={t("errors.notFound")} />;
   }

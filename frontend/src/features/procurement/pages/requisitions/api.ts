@@ -16,7 +16,7 @@ export interface PrRow {
 export interface PrLine {
   id: number; item_ref: string; sku: string; name: string; qty: number; uom: string; required_by: string | null;
   est_rate: number | null; est_amount: number | null; source: PrSource; shortage_qty: number;
-  shortages: { shortage_id: string; source_id: string; qty: number }[]; notes: string;
+  shortages: { shortage_id: string; source_id: string; qty: number }[]; notes: string; rfq_number?: string;
 }
 export interface Requisition extends PrRow {
   lines: PrLine[];

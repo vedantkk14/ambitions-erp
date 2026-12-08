@@ -14,11 +14,11 @@ def run(ctx):
     from apps.inventory import services as inventory
     from apps.inventory.temp_mr.seed import process_temp_request
 
-    from . import selectors, services
+    from . import rfq_seed, selectors, services
     from .models import PurchaseRequisition
 
     if PurchaseRequisition.objects.exists():
-        return {"created": 0, "updated": 0}
+        return {"created": rfq_seed.run(), "updated": 0}
     refs = [x["item_ref"] for x in selectors.item_options()]
     if not refs:
         return {"created": 0, "updated": 0}
@@ -94,4 +94,5 @@ def run(ctx):
         pr.lines.update(qty_ordered=Decimal(ordered), version=models.F("version") + 1)
         force(pr, status, submitted_at=timezone.now(), approved_at=timezone.now())
 
-    return {"created": PurchaseRequisition.objects.count(), "updated": 0}
+    made_rfqs = rfq_seed.run()
+    return {"created": PurchaseRequisition.objects.count() + made_rfqs, "updated": 0}

@@ -9,4 +9,8 @@ PERMISSIONS = [
     ("supplier.bank", "View supplier bank details"),
     ("price.view", "View purchase prices"),
     ("mapping.edit", "Edit supplier mappings"),
+    ("rfq.view", "View RFQs and quotes"),
+    ("rfq.create", "Create RFQs and enter quotes"),
+    ("rfq.send", "Send RFQs and chase suppliers"),
+    ("rfq.select", "Select winning quotes"),
 ]

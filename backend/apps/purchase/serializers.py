@@ -68,6 +68,7 @@ class LineSerializer(serializers.Serializer):
     shortage_qty = serializers.FloatField()
     shortages = SourceLinkSerializer(many=True)
     qty_ordered = serializers.FloatField()
+    rfq_number = serializers.CharField(allow_blank=True)
     notes = serializers.CharField(allow_blank=True)
 
 

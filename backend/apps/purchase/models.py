@@ -4,7 +4,7 @@ from django.conf import settings
 from django.db import models
 
 from apps.catalog.models import Item
-from apps.core.models import BaseModel
+from apps.core.models import BaseModel, Currency, Location
 
 
 class PurchaseRequisition(BaseModel):
@@ -72,7 +72,7 @@ class PurchaseRequisitionLine(BaseModel):
     required_by = models.DateField(null=True, blank=True)
     est_rate = models.BigIntegerField(null=True, blank=True)
     est_amount = models.BigIntegerField(null=True, blank=True)
-    # TODO Stage 4: becomes a FK once the backend has suppliers.
+    # Free text; RFQ suggestions come from ItemSupplier.
     suggested_supplier = models.CharField(max_length=120, blank=True)
     source = models.CharField(max_length=10, choices=Source.choices, default=Source.MANUAL)
     qty_ordered = models.DecimalField(max_digits=18, decimal_places=3, default=0)
@@ -126,3 +126,217 @@ class PurchaseRequisitionEvent(models.Model):
 
     def __str__(self):
         return f"{self.requisition_id} {self.action}"
+
+
+class Supplier(BaseModel):
+    class Status(models.TextChoices):
+        ACTIVE = "ACTIVE", "Active"
+        ON_HOLD = "ON_HOLD", "On hold"
+        BLACKLISTED = "BLACKLISTED", "Blacklisted"
+
+    code = models.CharField(max_length=20, unique=True)
+    name = models.CharField(max_length=160)
+    country = models.CharField(max_length=80, blank=True)
+    city = models.CharField(max_length=80, blank=True)
+    email = models.EmailField(blank=True)
+    currency = models.ForeignKey(Currency, on_delete=models.PROTECT, related_name="+")
+    payment_terms = models.CharField(max_length=40, blank=True)
+    lead_time_days = models.PositiveIntegerField(default=0)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.ACTIVE)
+    status_reason = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return f"{self.code} {self.name}"
+
+
+class ItemSupplier(BaseModel):
+    """What a supplier sells us. `conversion` is stock units per purchase unit."""
+
+    item = models.ForeignKey(Item, on_delete=models.PROTECT, related_name="+")
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name="items")
+    supplier_item_code = models.CharField(max_length=60, blank=True)
+    purchase_uom = models.CharField(max_length=16)
+    conversion = models.DecimalField(max_digits=18, decimal_places=6, default=1)
+    # Minor units of the supplier's currency, per purchase unit.
+    last_price = models.BigIntegerField(null=True, blank=True)
+    moq = models.DecimalField(max_digits=18, decimal_places=3, null=True, blank=True)
+    lead_time_days = models.PositiveIntegerField(null=True, blank=True)
+    preferred = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["item_id", "-preferred", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["item", "supplier"], name="purchase_item_supplier"),
+            models.UniqueConstraint(
+                fields=["item"],
+                condition=models.Q(preferred=True, is_active=True),
+                name="purchase_one_preferred_supplier",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.item_id}/{self.supplier_id}"
+
+
+class RFQ(BaseModel):
+    class Status(models.TextChoices):
+        DRAFT = "DRAFT", "Draft"
+        SENT = "SENT", "Sent"
+        PARTLY_RECEIVED = "PARTLY_RECEIVED", "Partly received"
+        ALL_RECEIVED = "ALL_RECEIVED", "All received"
+        EVALUATED = "EVALUATED", "Evaluated"
+        CLOSED = "CLOSED", "Closed"
+        CANCELLED = "CANCELLED", "Cancelled"
+
+    number = models.CharField(max_length=30, unique=True)
+    title = models.CharField(max_length=160)
+    reply_by = models.DateField()
+    delivery_location = models.ForeignKey(
+        Location, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    terms = models.TextField(blank=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT)
+
+    class Meta:
+        ordering = ["-id"]
+
+    def __str__(self):
+        return self.number
+
+
+class RFQLine(BaseModel):
+    """Inactive once the PR line is free again (RFQ cancelled, or nobody quoted it)."""
+
+    rfq = models.ForeignKey(RFQ, on_delete=models.PROTECT, related_name="lines")
+    pr_line = models.ForeignKey(
+        PurchaseRequisitionLine, on_delete=models.PROTECT, related_name="rfq_lines"
+    )
+    item = models.ForeignKey(Item, on_delete=models.PROTECT, related_name="+")
+    qty = models.DecimalField(max_digits=18, decimal_places=3)
+    uom = models.CharField(max_length=16)
+    required_by = models.DateField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["pr_line"],
+                condition=models.Q(is_active=True),
+                name="purchase_pr_line_in_one_rfq",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.rfq_id}/{self.pk}"
+
+
+class RFQSupplier(BaseModel):
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Pending"
+        SENT = "SENT", "Sent"
+        RECEIVED = "RECEIVED", "Received"
+        NO_RESPONSE = "NO_RESPONSE", "No response"
+        EXPIRED = "EXPIRED", "Expired"
+        DECLINED = "DECLINED", "Declined"
+
+    class Entry(models.TextChoices):
+        MANUAL = "MANUAL", "Manual"
+        EXCEL = "EXCEL", "Excel"
+        LINK = "LINK", "Link"
+
+    rfq = models.ForeignKey(RFQ, on_delete=models.PROTECT, related_name="suppliers")
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name="+")
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    received_at = models.DateTimeField(null=True, blank=True)
+    reminders_sent = models.PositiveIntegerField(default=0)
+    entry_method = models.CharField(max_length=8, choices=Entry.choices, blank=True)
+    quote_ref = models.CharField(max_length=60, blank=True)
+    quote_date = models.DateField(null=True, blank=True)
+    valid_until = models.DateField(null=True, blank=True)
+    currency = models.ForeignKey(
+        Currency, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    fx_rate_to_aed = models.DecimalField(max_digits=18, decimal_places=6, null=True, blank=True)
+    payment_terms = models.CharField(max_length=40, blank=True)
+    delivery_terms = models.CharField(max_length=80, blank=True)
+    attachment = models.FileField(upload_to="rfq_quotes/%Y/%m/", blank=True)
+    attachment_name = models.CharField(max_length=200, blank=True)
+    entered_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name="+"
+    )
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [
+            models.UniqueConstraint(fields=["rfq", "supplier"], name="purchase_rfq_supplier_once")
+        ]
+
+    def __str__(self):
+        return f"{self.rfq_id}/{self.supplier_id}"
+
+
+class RFQQuoteLine(BaseModel):
+    rfq_supplier = models.ForeignKey(
+        RFQSupplier, on_delete=models.PROTECT, related_name="quote_lines"
+    )
+    rfq_line = models.ForeignKey(RFQLine, on_delete=models.PROTECT, related_name="quotes")
+    can_supply = models.BooleanField(default=True)
+    # Minor units of the quote currency, per quoted unit.
+    unit_price = models.BigIntegerField(null=True, blank=True)
+    quoted_uom = models.CharField(max_length=16, blank=True)
+    # Stock units in one quoted unit.
+    conversion = models.DecimalField(max_digits=18, decimal_places=6, default=1)
+    # Fils; four decimals so conversion does not blur close prices.
+    price_aed_per_stock_uom = models.DecimalField(
+        max_digits=18, decimal_places=4, null=True, blank=True
+    )
+    lead_time_days = models.PositiveIntegerField(null=True, blank=True)
+    expected_delivery = models.DateField(null=True, blank=True)
+    late_by_days = models.PositiveIntegerField(default=0)
+    remarks = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        ordering = ["rfq_line_id", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["rfq_supplier", "rfq_line"], name="purchase_one_quote_per_line"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.rfq_supplier_id}/{self.rfq_line_id}"
+
+
+class RFQSelection(BaseModel):
+    rfq_line = models.ForeignKey(RFQLine, on_delete=models.PROTECT, related_name="selections")
+    rfq_supplier = models.ForeignKey(
+        RFQSupplier, on_delete=models.PROTECT, related_name="selections"
+    )
+    qty = models.DecimalField(max_digits=18, decimal_places=3)
+    reason = models.CharField(max_length=500, blank=True)
+
+    class Meta:
+        ordering = ["rfq_line_id", "id"]
+
+    def __str__(self):
+        return f"{self.rfq_line_id} {self.qty}"
+
+
+class RFQEvent(models.Model):
+    rfq = models.ForeignKey(RFQ, on_delete=models.PROTECT, related_name="events")
+    action = models.CharField(max_length=160)
+    note = models.CharField(max_length=500, blank=True)
+    by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name="+"
+    )
+    at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"{self.rfq_id} {self.action}"
