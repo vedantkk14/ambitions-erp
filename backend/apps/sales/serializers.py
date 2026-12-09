@@ -1,6 +1,6 @@
 from apps.core.serializers import LookupSerializer
 
-from .models import EnquirySector, EnquiryStatus, JobType, ScopeOfWork
+from .models import EnquirySector, EnquirySource, EnquiryStatus, JobType, ScopeOfWork
 
 
 def _meta(model, *extra):
@@ -13,6 +13,10 @@ def _meta(model, *extra):
 
 class EnquiryStatusSerializer(LookupSerializer):
     Meta = _meta(EnquiryStatus, "color", "stage")
+
+
+class EnquirySourceSerializer(LookupSerializer):
+    Meta = _meta(EnquirySource)
 
 
 class EnquirySectorSerializer(LookupSerializer):

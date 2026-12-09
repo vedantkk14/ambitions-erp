@@ -75,11 +75,51 @@ select.q-input {
 }
 .q-kpi {
   @apply flex min-h-[118px] flex-col justify-between gap-3;
-  padding: 20px !important;
+  padding: 16px 18px !important;
+  /* Overshooting easing gives the light "bounce" on hover. */
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s, border-color 0.2s;
 }
-.q-kpi-value {
-  @apply truncate text-[26px] font-semibold leading-none tracking-[-1px];
+.q-kpi:hover {
+  @apply border-primary/40 shadow-md;
+  transform: translateY(-4px);
 }
+.q-kpi.is-clickable { cursor: pointer; }
+.q-kpi:active { transform: translateY(-1px) scale(0.99); }
+@media (prefers-reduced-motion: reduce) {
+  .q-kpi { transition: box-shadow 0.2s, border-color 0.2s; }
+  .q-kpi:hover, .q-kpi:active { transform: none; }
+}
+.q-kpi-top { @apply flex items-center justify-between gap-2; }
+.q-kpi-label { @apply truncate text-xs font-medium text-muted-foreground; }
+.q-kpi-value { @apply truncate text-[22px] font-semibold leading-none tracking-[-0.5px]; }
+.q-kpi-caption { @apply text-[11px] leading-snug text-muted-foreground; }
+.q-kpi-caption.is-warning { color: #957024; }
+.dark .q-kpi-caption.is-warning { color: #ddbf79; }
+
+/* Icon chip: tinted square, icon in the strong shade of the same hue. */
+.q-kpi-chip { @apply inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl; }
+.tone-blue { background: #eff4ff; color: #2563eb; }
+.tone-green { background: #ecfdf3; color: #15803d; }
+.tone-amber { background: #fff6e5; color: #b45309; }
+.tone-red { background: #fef0f0; color: #b91c1c; }
+.tone-violet { background: #f3f0ff; color: #6d28d9; }
+.tone-slate { background: #f1f5f9; color: #475569; }
+.dark .tone-blue { background: rgb(37 99 235 / 0.18); color: #8db4ff; }
+.dark .tone-green { background: rgb(21 128 61 / 0.2); color: #6fd49a; }
+.dark .tone-amber { background: rgb(180 83 9 / 0.2); color: #f0b76a; }
+.dark .tone-red { background: rgb(185 28 28 / 0.2); color: #f59a9a; }
+.dark .tone-violet { background: rgb(109 40 217 / 0.2); color: #b9a1f7; }
+.dark .tone-slate { background: rgb(71 85 105 / 0.25); color: #a7b4c6; }
+/* Sparkline wrapper only borrows the hue, not the tinted background. */
+.q-kpi-sparkwrap { background: transparent !important; @apply shrink-0; line-height: 0; }
+
+/* Change badge. Colour never carries the meaning alone: arrow + sr text too. */
+.q-kpi-delta { @apply inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums; }
+.q-kpi-delta.is-good { background: #ecfdf3; color: #15803d; }
+.q-kpi-delta.is-bad { background: #fef0f0; color: #b91c1c; }
+.q-kpi-delta.is-flat { @apply bg-muted text-muted-foreground; }
+.dark .q-kpi-delta.is-good { background: rgb(21 128 61 / 0.2); color: #6fd49a; }
+.dark .q-kpi-delta.is-bad { background: rgb(185 28 28 / 0.2); color: #f59a9a; }
 
 /* Line items: a grid that is a table on large screens and cards below. */
 .quote-line,

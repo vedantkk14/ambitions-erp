@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { AlertTriangle, ChevronLeft, ChevronRight, CircleDot, Info } from "lucide-react";
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, CircleDot, Info, type LucideIcon } from "lucide-react";
 import { Tip } from "../ui/tooltip";
 import { Modal } from "../ui/dialog";
 import { Button } from "../ui/button";
@@ -117,11 +117,49 @@ export function ProgressBar({ value, label }: { value: number; label: string }) 
   );
 }
 
+export type KpiTone = "blue" | "green" | "amber" | "red" | "violet" | "slate";
+
+function Spark({ points }: { points: number[] }) {
+  const max = Math.max(1, ...points), w = 84, h = 30, pad = 3;
+  const xy = points.map((v, i) => [pad + (i / (points.length - 1)) * (w - pad * 2), h - pad - (v / max) * (h - pad * 2)]);
+  const line = xy.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
+  const [ex, ey] = xy[xy.length - 1];
+  return (
+    <svg className="q-kpi-spark" viewBox={`0 0 ${w} ${h}`} width={w} height={h} aria-hidden="true">
+      <path d={`${line} L${ex.toFixed(1)} ${h} L${pad} ${h} Z`} fill="currentColor" opacity="0.1" />
+      <path d={line} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={ex} cy={ey} r="3" fill="currentColor" stroke="hsl(var(--card))" strokeWidth="2" />
+    </svg>
+  );
+}
+
+function Delta({ value, upIsGood = true }: { value: number | null; upIsGood?: boolean }) {
+  if (value === null) return <span className="q-kpi-delta is-flat">—</span>;
+  const flat = value === 0, good = flat ? null : value > 0 === upIsGood;
+  const Icon = value < 0 ? ArrowDownRight : ArrowUpRight;
+  return (
+    <span className={cn("q-kpi-delta", flat ? "is-flat" : good ? "is-good" : "is-bad")}>
+      {!flat && <Icon size={12} aria-hidden="true" />}
+      <span className="sr-only">{value > 0 ? "Up" : value < 0 ? "Down" : "No change,"}</span>
+      {flat ? "0%" : `${Math.abs(value)}%`}
+    </span>
+  );
+}
+
 export interface KpiCard {
   label: string;
   value: string;
   caption: string;
   warning?: boolean;
+  /** Icon shown in a tinted chip. Cards without one keep the plain layout. */
+  icon?: LucideIcon;
+  tone?: KpiTone;
+  /** Percent change vs a previous period; null shows "—". Omit for no badge. */
+  delta?: number | null;
+  /** Set false when a rise is bad (e.g. overdue items). */
+  upIsGood?: boolean;
+  /** Small trend line under the value (needs 2+ points). */
+  spark?: number[];
   /** Makes the card a filter button. */
   onClick?: () => void;
   active?: boolean;
@@ -150,13 +188,25 @@ export function KpiCards<T>({
   return (
     <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
       {render(query.data).map((card) => {
+        const Icon = card.icon;
+        const tone = card.tone ?? (card.warning ? "amber" : "blue");
+        const showSpark = !!card.spark && card.spark.length > 1;
         const body = (
           <>
-            <h2 className="text-xs font-medium text-muted-foreground">{card.label}</h2>
-            <p className="q-kpi-value" title={card.value}>{card.value}</p>
-            <p className={card.warning ? "text-[11px] text-[#957024] dark:text-[#ddbf79]" : "text-[11px] text-muted-foreground"}>
-              {card.caption}
-            </p>
+            {(Icon || card.delta !== undefined) && (
+              <div className="q-kpi-top">
+                {Icon ? <span className={cn("q-kpi-chip", `tone-${tone}`)}><Icon size={16} aria-hidden="true" /></span> : <span />}
+                {card.delta !== undefined && <Delta value={card.delta} upIsGood={card.upIsGood} />}
+              </div>
+            )}
+            <div className="min-w-0">
+              <h3 className="q-kpi-label">{card.label}</h3>
+              <div className="mt-1.5 flex min-h-[30px] items-end justify-between gap-2">
+                <p className="q-kpi-value" title={card.value}>{card.value}</p>
+                {showSpark && <span className={cn("q-kpi-sparkwrap", `tone-${tone}`)}><Spark points={card.spark!} /></span>}
+              </div>
+            </div>
+            <p className={cn("q-kpi-caption", card.warning && "is-warning")}>{card.caption}</p>
           </>
         );
         return card.onClick ? (
@@ -166,7 +216,7 @@ export function KpiCards<T>({
             aria-pressed={!!card.active}
             onClick={card.onClick}
             className={cn(
-              "dashboard-card q-kpi w-full text-left transition-shadow hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary",
+              "dashboard-card q-kpi is-clickable w-full text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary",
               card.active && "ring-2 ring-primary",
             )}
           >

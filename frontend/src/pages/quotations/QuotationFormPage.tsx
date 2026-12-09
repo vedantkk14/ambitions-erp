@@ -3,6 +3,9 @@ import { ClassificationFields } from "../../components/masters/SalesClassificati
 import { GeographyFields } from "../../components/masters/QuoteGeography";
 import { useCurrencyCodes, useMasterList } from "../../hooks/useMasters";
 import { repriceLines } from "../../api/quotationsClient";
+import { EnquiryPicker } from "../enquiries/EnquiryPicker";
+import { useEnquiryMutations, useEnquiryOptions } from "../../hooks/useEnquiries";
+import type { EnquiryOption } from "../../types/enquiry";
 import {
   ArrowLeft,
   Check,
@@ -20,7 +23,7 @@ import { useQuotation, useQuotationLookups, useSaveQuotation } from "../../hooks
 import { ApiError } from "../../api/quotations";
 import { simulateExternalEdit } from "../../api/quotationsClient";
 import { useSession, type SessionUser } from "../../lib/permissions";
-import { confirmLeave, go, setLeaveGuard } from "../../lib/route";
+import { confirmLeave, go, setLeaveGuard, useHashRoute } from "../../lib/route";
 import { addDays, dateTime, dubaiToday, money } from "../../lib/formatters";
 import {
   approvalCheck,
@@ -70,6 +73,7 @@ function blankForm(user: SessionUser, lookups: QuotationLookups): QuotationForm 
     projectName: "",
     siteLocation: "",
     enquiryRef: "",
+    enquiryId: null,
     sectorId: null,
     jobTypeId: null,
     scopeOfWorkId: null,
@@ -95,7 +99,7 @@ function blankForm(user: SessionUser, lookups: QuotationLookups): QuotationForm 
 function formFromQuote(q: Quotation): QuotationForm {
   return {
     customerId: q.customerId, contactId: q.contactId, projectName: q.projectName, siteLocation: q.siteLocation,
-    enquiryRef: q.enquiryRef, sectorId: q.sectorId, jobTypeId: q.jobTypeId, scopeOfWorkId: q.scopeOfWorkId, issuingLocationId: q.issuingLocationId, siteCountryId: q.siteCountryId, siteStateId: q.siteStateId, salespersonId: q.salespersonId, date: q.date, validUntil: q.validUntil,
+    enquiryRef: q.enquiryRef, enquiryId: q.enquiryId ?? null, sectorId: q.sectorId, jobTypeId: q.jobTypeId, scopeOfWorkId: q.scopeOfWorkId, issuingLocationId: q.issuingLocationId, siteCountryId: q.siteCountryId, siteStateId: q.siteStateId, salespersonId: q.salespersonId, date: q.date, validUntil: q.validUntil,
     currency: q.currency, exchangeRate: q.exchangeRate, priceBasis: q.priceBasis, paymentTerms: q.paymentTerms,
     deliveryPeriod: q.deliveryPeriod, useSections: q.useSections, lines: q.lines, termsTemplate: q.termsTemplate,
     terms: q.terms, notes: q.notes, attachments: q.attachments,
@@ -196,6 +200,10 @@ function QuotationEditor({
   });
   const save = useSaveQuotation();
   const [repricing, setRepricing] = useState(false);
+  const enquiryOptions = useEnquiryOptions();
+  const { convert } = useEnquiryMutations();
+  const { query } = useHashRoute();
+  const prefilled = useRef(false);
   const rateBefore = useRef(0);
   const currencyCodes = useCurrencyCodes(form.currency);
   const rateStamp = useMasterList("currencies").data?.find((r) => r.code === form.currency)?.rate_updated_at;
@@ -270,6 +278,32 @@ function QuotationEditor({
       setRepricing(false);
     }
   };
+  const linked = enquiryOptions.data?.find((o) => o.id === form.enquiryId);
+  const [madeCustomers, setMadeCustomers] = useState<number[]>([]);
+  const pickEnquiry = (option: EnquiryOption | null) => {
+    setForm((current) => ({ ...current, enquiryId: option?.id ?? null, enquiryRef: option?.number ?? "" }));
+    const known = option?.customerId ? lookups.customers.find((c) => c.id === option.customerId) : undefined;
+    if (known && !form.customerId) pickCustomer(known);
+  };
+  const createCustomerFromEnquiry = () => {
+    if (!linked) return;
+    convert.mutate(linked.id, {
+      onSuccess: ({ customer }) => {
+        setMadeCustomers((ids) => [...ids, linked.id]);
+        pickCustomer(customer);
+        toast({ title: "Customer created", description: customer.name });
+      },
+      onError: (error) => toast({ tone: "error", title: "Couldn’t create the customer", description: error.message }),
+    });
+  };
+  // "Create quotation" on an enquiry opens this form with ?enquiry=<id>.
+  useEffect(() => {
+    const wanted = Number(query.get("enquiry"));
+    if (quote || prefilled.current || !wanted || !enquiryOptions.data) return;
+    prefilled.current = true;
+    const option = enquiryOptions.data.find((o) => o.id === wanted);
+    if (option) pickEnquiry(option);
+  });
   const changeCurrency = (currency: string) => {
     const from = form.exchangeRate > 0 ? form.exchangeRate : lookups.exchangeRates[form.currency] ?? 1;
     void reprice(currency, from);
@@ -427,7 +461,7 @@ function QuotationEditor({
                         {c.status !== "active" && <span className="status-badge status-delayed">{c.status === "blocked" ? "Blocked" : "On hold"}</span>}
                       </span>
                       <span className="truncate text-xs text-muted-foreground">
-                        {c.city}, {c.country} · TRN {c.trn ?? "missing"} · {c.paymentTerms}
+                        {c.city ? `${c.city}, ` : ""}{c.country}{c.paymentTerms ? ` · ${c.paymentTerms}` : ""}
                       </span>
                     </>
                   )}
@@ -439,17 +473,10 @@ function QuotationEditor({
               </Field>
               {customer && (
                 <div className="space-y-3 sm:col-span-2">
-                  <dl className="grid gap-x-6 gap-y-1 rounded-2xl bg-muted/60 px-4 py-3 text-xs sm:grid-cols-2">
-                    <div className="flex gap-2"><dt className="text-muted-foreground">TRN</dt><dd className="font-medium">{customer.trn ?? "Not on file"}</dd></div>
-                    <div className="flex gap-2"><dt className="text-muted-foreground">Payment terms</dt><dd className="font-medium">{customer.paymentTerms}</dd></div>
-                  </dl>
                   {customer.status !== "active" && (
                     <Banner tone="warning" title={`${customer.name} is ${customer.status === "blocked" ? "blocked" : "on hold"}.`}>
                       You can save a draft, but submitting is blocked until accounts releases the customer.
                     </Banner>
-                  )}
-                  {!customer.trn && (
-                    <Banner title="This customer has no TRN on file.">Check it before a tax invoice is issued.</Banner>
                   )}
                 </div>
               )}
@@ -484,9 +511,23 @@ function QuotationEditor({
               </Field>
               <GeographyFields form={form} set={(field, value) => set(field, value)} />
               <ClassificationFields idPrefix="qf" form={form} set={(field, value) => set(field, value)} />
-              <Field label="Enquiry ref. (optional)" htmlFor={fieldId("enquiryRef")}>
-                <input {...a11y("enquiryRef")} className="q-input" value={form.enquiryRef} onChange={(event) => set("enquiryRef", event.target.value)} placeholder="e.g. EN-1090" />
+              <Field
+                label="Client enquiry (optional)"
+                htmlFor={fieldId("enquiryId")}
+                hint={!form.enquiryId && form.enquiryRef ? `“${form.enquiryRef}” is typed text and isn't linked to an enquiry.` : form.enquiryId && !linked ? `Linked to ${form.enquiryRef}.` : "Links this quote to a client enquiry and keeps its status up to date."}
+              >
+                <EnquiryPicker id={fieldId("enquiryId")} value={form.enquiryId ?? null} onChange={pickEnquiry} />
               </Field>
+              {linked && !linked.customerId && !madeCustomers.includes(linked.id) && (
+                <div className="sm:col-span-2">
+                  <Banner title={`${linked.name} isn't a customer yet.`}>
+                    A quotation needs a customer.{" "}
+                    <Button type="button" size="sm" variant="outline" className="ml-1" disabled={convert.isPending} onClick={createCustomerFromEnquiry}>
+                      {convert.isPending ? "Creating…" : "Create customer from this enquiry"}
+                    </Button>
+                  </Banner>
+                </div>
+              )}
               <Field label="Price basis" htmlFor={fieldId("priceBasis")}>
                 <select {...a11y("priceBasis")} className="q-input" value={form.priceBasis} onChange={(event) => set("priceBasis", event.target.value as QuotationForm["priceBasis"])}>
                   {priceBases.map((basis) => <option key={basis}>{basis}</option>)}

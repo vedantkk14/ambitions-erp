@@ -12,6 +12,7 @@ from .models import (
     Customer,
     CustomerContact,
     EnquirySector,
+    EnquirySource,
     EnquiryStatus,
     JobType,
     ScopeOfWork,
@@ -34,6 +35,21 @@ ENQUIRY_STATUSES = [
     _t("WON", "Won", color="#16A34A", stage=_S.WON, is_system=True),
     _t("LOST", "Lost", color="#DC2626", stage=_S.LOST, is_system=True),
 ]
+SOURCES = [
+    _t(c, n)
+    for c, n in [
+        ("WEBSITE", "Website"),
+        ("REFERRAL", "Referral"),
+        ("INSTAGRAM", "Instagram"),
+        ("FACEBOOK", "Facebook"),
+        ("GOOGLE_ADS", "Google Ads"),
+        ("WALK_IN", "Walk-in"),
+        ("COLD_CALL", "Cold call"),
+        ("EVENT", "Event"),
+        ("OTHER", "Other"),
+    ]
+]
+SOURCES[0]["is_default"] = True
 SECTORS = [
     _t(c, n)
     for c, n in [
@@ -85,6 +101,7 @@ def seed_masters() -> dict[str, int]:
     return {
         "customers": seed_customers(),
         "enquiry statuses": seed_lookups(EnquiryStatus, ENQUIRY_STATUSES),
+        "enquiry sources": seed_lookups(EnquirySource, SOURCES),
         "enquiry sectors": seed_lookups(EnquirySector, SECTORS),
         "scopes of work": seed_lookups(ScopeOfWork, SCOPES),
         "job types": seed_lookups(JobType, JOB_TYPES),

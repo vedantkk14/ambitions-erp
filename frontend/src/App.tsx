@@ -13,6 +13,8 @@ import { TooltipProvider } from "./components/ui/tooltip";
 import { findNavigationPage } from "./components/layout/navigation";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { MasterLookupPage } from "./pages/MasterLookupPage";
+import { EnquiriesModule } from "./pages/enquiries/EnquiriesModule";
+import { EnquiryDashboardPage } from "./pages/enquiries/EnquiryDashboardPage";
 import { ItemsPage } from "./pages/ItemsPage";
 import { isMasterKey, type MasterKey } from "./masters/registry";
 import { ProcurementRouter } from "./features/procurement/ProcurementRouter";
@@ -126,6 +128,10 @@ export default function App() {
           <ProductionDashboard />
         ) : active.startsWith("procurement/") ? (
           <ProcurementRouter />
+        ) : active === "crm/enquiries" ? (
+          <EnquiryDashboardPage />
+        ) : active === "crm/client-enquiries" || active.startsWith("crm/client-enquiries/") ? (
+          <EnquiriesModule />
         ) : active === "crm/quotations" || active.startsWith("crm/quotations/") ? (
           <QuotationsModule />
         ) : active === "crm/orders" || active.startsWith("crm/orders/") ? (

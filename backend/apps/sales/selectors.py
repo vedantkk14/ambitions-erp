@@ -20,6 +20,7 @@ def latest_quotations(search="", salesperson="", date_from=None, date_to=None, c
             Q(number__icontains=search)
             | Q(customer__name__icontains=search)
             | Q(project_name__icontains=search)
+            | Q(enquiry_ref__icontains=search)
         )
     if salesperson:
         qs = qs.filter(salesperson_id=salesperson)
