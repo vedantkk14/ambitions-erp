@@ -72,9 +72,10 @@ export function ProcurementRouter() {
   } else if (slug === "inspection") {
     page = !a ? <InspectionList /> : a === "new" ? <InspectionStart /> : <InspectionPage key={a} id={a} />;
   } else if (slug === "grn") {
-    page = !a ? <GrnList /> : a === "new" ? <GrnStart /> : <GrnPage key={a} id={a} />;
-  } else if (slug === "returns" && a) {
-    page = <ReturnPage key={a} id={a} />;
+    page = !a ? <GrnList />
+      : a === "new" ? <GrnStart />
+      : a === "returns" && b ? <ReturnPage key={b} id={b} />
+      : <GrnPage key={a} id={a} />;
   } else {
     page = <PlaceholderPage title={t("errors.notFound")} />;
   }

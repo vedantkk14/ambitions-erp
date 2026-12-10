@@ -4,7 +4,6 @@ from decimal import Decimal
 
 from apps.core.auth import has_permission
 from apps.inventory import selectors as stock
-from apps.inventory.models import StockBalance
 
 from . import grn_services as svc
 from .inspection_selectors import get_inspections_ready_for_grn
@@ -87,10 +86,9 @@ def preview(grn) -> list[dict]:
     for x in svc.lines_of(grn):
         po_line = svc.po_line_of(x)
         if x.item_id not in averages:
-            balance = StockBalance.objects.filter(item=x.item).first()
             averages[x.item_id] = (
                 stock.total_on_hand(x.item_id),
-                balance.avg_cost if balance else ZERO,
+                stock.average_costs([x.item_id]).get(x.item_id, ZERO),
             )
         on_hand, average = averages[x.item_id]
         # The goods are already on hand in QC hold: take them out, then add them at their cost.

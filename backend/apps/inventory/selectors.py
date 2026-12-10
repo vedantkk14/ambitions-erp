@@ -133,6 +133,21 @@ def find_shortage(source_id: str, source_line_id: str):
     )
 
 
+def still_needed(shortage) -> Decimal:
+    """How much of a shortage its request line still lacks.
+
+    Less than the shortage when the line has since been reduced, or covered from other stock.
+    """
+    request = get_material_request(shortage.source_id)
+    lines = request.lines if request else ()
+    line = next((x for x in lines if x.line_ref == shortage.source_line_id), None)
+    if line is None:
+        return shortage.qty
+    _, required = line_qty(line)
+    reserved, issued = line_covered(request, line.line_ref)
+    return max(min(shortage.qty, required - reserved - issued), ZERO)
+
+
 def plan_shortage_cover(shortage_ids, qty: Decimal, taken: dict | None = None) -> list[dict]:
     """What `cover_shortages_from_receipt` would lock, without doing it.
 
@@ -146,7 +161,8 @@ def plan_shortage_cover(shortage_ids, qty: Decimal, taken: dict | None = None) -
         .order_by("required_by", "id")
     )
     for shortage in rows:
-        take = min(shortage.qty - taken.get(shortage.pk, ZERO), left)
+        wanted = still_needed(shortage)
+        take = min(wanted - taken.get(shortage.pk, ZERO), left)
         if take <= 0:
             continue
         taken[shortage.pk] = taken.get(shortage.pk, ZERO) + take
@@ -157,7 +173,7 @@ def plan_shortage_cover(shortage_ids, qty: Decimal, taken: dict | None = None) -
                 "source_id": shortage.source_id,
                 "source_line_id": shortage.source_line_id,
                 "qty": take,
-                "remaining": shortage.qty - taken[shortage.pk],
+                "remaining": wanted - taken[shortage.pk],
             }
         )
     return plan

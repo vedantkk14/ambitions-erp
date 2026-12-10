@@ -45,6 +45,7 @@ from .selectors import (
     line_reservations,
     line_shortage,
     locked_by_lot,
+    still_needed,
     stock_locations,
     to_base_qty,
     total_on_hand,
@@ -733,11 +734,12 @@ def cover_shortages_from_receipt(shortage_ids, qty: Decimal, *, user=None) -> li
         .order_by("required_by", "id")
     )
     for shortage in rows:
-        if shortage.demand_dropped:  # nobody needs it any more: it stays free stock
+        wanted = still_needed(shortage)
+        if shortage.demand_dropped or not wanted:  # nobody needs it now: it stays free stock
             shortage.status = Shortage.Status.CANCELLED
             shortage.save(update_fields=["status", "updated_at"])
             continue
-        take = min(shortage.qty, left, get_available(shortage.item.ref))
+        take = min(wanted, left, get_available(shortage.item.ref))
         if take <= 0:
             continue
         receipt = reserve(
@@ -750,7 +752,7 @@ def cover_shortages_from_receipt(shortage_ids, qty: Decimal, *, user=None) -> li
             user=user,
         )
         left -= take
-        remaining = shortage.qty - take
+        remaining = wanted - take
         if remaining:
             shortage.qty = remaining
         else:

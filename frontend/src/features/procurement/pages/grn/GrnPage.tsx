@@ -106,7 +106,7 @@ export function GrnPage({ id }: { id: string }) {
       {grn.returns.length > 0 && (
         <p className="mt-3 flex flex-wrap gap-2 text-[12px]">
           {t("grn.returns")}:
-          {grn.returns.map((r) => <a key={r.number} className="order-link" href={`#${procurementPath("returns", r.number)}`}>{r.number}</a>)}
+          {grn.returns.map((r) => <a key={r.number} className="order-link" href={`#${procurementPath("grn", "returns", r.number)}`}>{r.number}</a>)}
         </p>
       )}
       <Chain grn={grn} />

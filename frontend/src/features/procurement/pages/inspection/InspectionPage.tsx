@@ -61,7 +61,7 @@ function Lines({ inspection, busy, resolve }: { inspection: Inspection; busy: bo
           {l.returns.length > 0 && (
             <p className="flex flex-wrap gap-2 text-muted-foreground">
               {t("qc.returns")}
-              {l.returns.map((n) => <a key={n} className="order-link" href={`#${procurementPath("returns", n)}`}>{n}</a>)}
+              {l.returns.map((n) => <a key={n} className="order-link" href={`#${procurementPath("grn", "returns", n)}`}>{n}</a>)}
             </p>
           )}
           {inspection.actions.includes("resolve") && l.qty_hold > 0 && (
