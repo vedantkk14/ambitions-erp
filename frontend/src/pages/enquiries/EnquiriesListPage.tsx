@@ -89,8 +89,10 @@ export function EnquiriesListPage() {
     return () => clearTimeout(timer);
   }, [search, params.q]);
 
-  const canWrite = session.can("quotation.create");
-  const canDelete = session.can("quotation.approve");
+  const canWrite = session.can("sales.enquiry.add");
+  const canEdit = session.can("sales.enquiry.change");
+  const canQuote = session.can("quotation.create");
+  const canDelete = session.can("sales.enquiry.delete");
   const filtersActive = Boolean(params.q || params.source || params.followup || params.from || params.to);
   const setFilter = (values: Record<string, string | undefined>) => replaceQuery({ ...values, page: undefined });
   const clearFilters = () => { setSearch(""); replaceQuery({ q: undefined, source: undefined, followup: undefined, from: undefined, to: undefined, status: undefined, page: undefined }); };
@@ -130,11 +132,11 @@ export function EnquiriesListPage() {
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content align="end" className="dropdown-content min-w-48">
-          {canWrite && <DropdownMenu.Item className="dropdown-item" onSelect={() => go(`${BASE}/${e.id}/edit`)}>Edit</DropdownMenu.Item>}
-          {canWrite && <DropdownMenu.Item className="dropdown-item" onSelect={() => (e.customerId ? go(`crm/quotations/new?enquiry=${e.id}`) : setQuoting(e))}>Create quotation</DropdownMenu.Item>}
+          {canEdit && <DropdownMenu.Item className="dropdown-item" onSelect={() => go(`${BASE}/${e.id}/edit`)}>Edit</DropdownMenu.Item>}
+          {canQuote && (e.customerId || canWrite) && <DropdownMenu.Item className="dropdown-item" onSelect={() => (e.customerId ? go(`crm/quotations/new?enquiry=${e.id}`) : setQuoting(e))}>Create quotation</DropdownMenu.Item>}
           {e.quotationCount > 0 && <DropdownMenu.Item className="dropdown-item" onSelect={() => go(`crm/quotations?q=${e.number}`)}>View quotations ({e.quotationCount})</DropdownMenu.Item>}
           {canWrite && !e.customerId && <DropdownMenu.Item className="dropdown-item" onSelect={() => convertOnly(e)}>Convert to customer</DropdownMenu.Item>}
-          {canWrite && (
+          {canEdit && (
             <DropdownMenu.Sub>
               <DropdownMenu.SubTrigger className="dropdown-item flex items-center justify-between gap-6">Change status <ChevronRight size={14} /></DropdownMenu.SubTrigger>
               <DropdownMenu.Portal>
@@ -150,7 +152,7 @@ export function EnquiriesListPage() {
             </DropdownMenu.Sub>
           )}
           {canDelete && <DropdownMenu.Item className="dropdown-item text-accent" onSelect={() => setDeleting(e)}>Delete</DropdownMenu.Item>}
-          {!canWrite && !canDelete && <DropdownMenu.Item className="dropdown-item" disabled>No actions for your role</DropdownMenu.Item>}
+          {!canWrite && !canEdit && !canQuote && !canDelete && <DropdownMenu.Item className="dropdown-item" disabled>No actions for your role</DropdownMenu.Item>}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
@@ -165,7 +167,7 @@ export function EnquiriesListPage() {
     <span className="flex min-w-0 items-center gap-3">
       <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-semibold", tone(e.name))} aria-hidden="true">{initials(e.name)}</span>
       <span className="min-w-0">
-        <button type="button" className="block max-w-[220px] truncate text-left text-[13px] font-semibold hover:underline" onClick={() => canWrite && go(`${BASE}/${e.id}/edit`)}>{e.name}</button>
+        <button type="button" className="block max-w-[220px] truncate text-left text-[13px] font-semibold hover:underline" onClick={() => canEdit && go(`${BASE}/${e.id}/edit`)}>{e.name}</button>
         <span className="block text-xs text-muted-foreground">{e.number} · {e.mobile}{e.customerId && <span className="ml-1.5 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200">Customer</span>}</span>
       </span>
     </span>

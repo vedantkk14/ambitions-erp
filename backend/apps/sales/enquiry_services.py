@@ -1,13 +1,15 @@
 """Client enquiry writes. Every change goes through here so the rules hold server-side."""
 
+from decimal import ROUND_HALF_UP, Decimal
+
 from django.db import transaction
 from django.db.models.functions import Upper
 from django.utils import timezone
 from django.utils.text import slugify
 
+from apps.accounts.selectors import salespeople
 from apps.core.exceptions import DomainError
 from apps.core.models import Country
-from apps.core.permissions import has_permission
 
 from . import enquiry_rules as rules
 from . import rules as sales_rules
@@ -29,7 +31,8 @@ def _error(message, code="invalid", status=400, details=None):
 
 
 def _allow(actor, permission):
-    if not has_permission(None, "sales.enquiry.change") or not actor.can(permission):
+    action = {"create": "add", "edit": "change", "approve": "delete"}[permission]
+    if f"sales.enquiry.{action}" not in actor.permissions:
         raise _error("Your role can't do this.", code="forbidden", status=403)
 
 
@@ -128,6 +131,13 @@ def create_enquiry(data: dict, *, actor, confirm_duplicate=False) -> Enquiry:
 @transaction.atomic
 def update_enquiry(pk, data: dict, *, actor, version=None, confirm_duplicate=False) -> Enquiry:
     _allow(actor, "edit")
+    if version is None:
+        raise _error(
+            "version is required.",
+            code="validation_error",
+            status=400,
+            details={"version": ["This field is required."]},
+        )
     row = get_enquiry(pk, lock=True)
     if version is not None and row.version != version:
         raise _error(
@@ -180,7 +190,7 @@ def set_status(pk, status_id, *, actor) -> Enquiry:
 @transaction.atomic
 def assign(pk, user_id, *, actor) -> Enquiry:
     _allow(actor, "edit")
-    if user_id and user_id not in sales_rules.SALESPEOPLE:
+    if user_id and (not str(user_id).isdigit() or not salespeople().filter(pk=user_id).exists()):
         raise _error(
             "Choose a salesperson.", code="validation_error", details={"userId": ["Unknown."]}
         )
@@ -217,7 +227,10 @@ def proposed_values(numbers) -> dict[str, int]:
     totals: dict[str, int] = {}
     for q in quotes:
         total = sales_rules.totals(q.lines.all())["total"]
-        totals[q.ref] = totals.get(q.ref, 0) + round(total * float(q.exchange_rate))
+        converted = (Decimal(total) * q.exchange_rate).quantize(
+            Decimal("1"), rounding=ROUND_HALF_UP
+        )
+        totals[q.ref] = totals.get(q.ref, 0) + int(converted)
     return totals
 
 

@@ -5,7 +5,7 @@ import {
   type DuplicateEnquiry, type EnquiryInput, type EnquiryOption, type EnquiryListParams, type ImportResult, type MobileCheck,
 } from "../types/enquiry";
 
-// Real Django endpoints under /api/v1/sales/enquiries/. The acting user comes from the dev headers in http.ts.
+// Real Django endpoints; http.ts uses the shared authenticated API client.
 const BASE = "/api/v1/sales/enquiries/";
 const one = (id: number, suffix = "") => `${BASE}${id}/${suffix}`;
 

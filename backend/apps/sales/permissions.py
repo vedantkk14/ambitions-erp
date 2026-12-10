@@ -19,7 +19,14 @@ PERMISSIONS = [
 
 PERMISSIONS += [
     (f"sales.{model}.{action}", f"{action.title()} {model}")
-    for model in ["enquirystatus", "enquirysector", "scopeofwork", "jobtype"]
+    for model in [
+        "enquirystatus",
+        "enquirysource",
+        "enquirysector",
+        "scopeofwork",
+        "jobtype",
+        "enquiry",
+    ]
     for action in ("view", "add", "change", "delete")
 ]
 

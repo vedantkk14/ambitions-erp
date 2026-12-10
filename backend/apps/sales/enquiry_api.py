@@ -7,14 +7,16 @@ from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from apps.accounts.selectors import identity_name, salespeople
+from apps.core.auth import HasPermission
 from apps.core.models import Country
 
 from . import enquiry_dashboard
 from . import enquiry_rules as rules
 from . import enquiry_services as services
-from . import rules as sales_rules
 from .actor import get_actor
 from .models import Enquiry, EnquirySource, EnquiryStatus, Quotation
 from .quotation_api import customer_document
@@ -88,7 +90,7 @@ def document(e, proposed=None, now=None, quotes=None):
         "customerName": e.customer.name if e.customer_id else None,
         "quotationCount": (quotes or {}).get(e.pk, 0),
         "assignedTo": e.assigned_to or None,
-        "assignedToName": sales_rules.USERS.get(e.assigned_to) if e.assigned_to else None,
+        "assignedToName": identity_name(e.assigned_to) if e.assigned_to else None,
         "proposedValue": (proposed or {}).get(e.number.upper(), 0),
         "createdAt": _when(e.created_at),
         "lastActivityAt": _when(e.last_activity_at),
@@ -172,6 +174,16 @@ _FILTERS = [
 class EnquiryViewSet(viewsets.ViewSet):
     lookup_value_regex = r"\d+"
     serializer_class = EnquiryWriteSerializer
+    permission_classes = [IsAuthenticated, HasPermission]
+    permission_map = {
+        **dict.fromkeys(
+            ["list", "retrieve", "export", "dashboard", "options", "lookups", "check_mobile"],
+            "sales.enquiry.view",
+        ),
+        **dict.fromkeys(["create", "import_rows", "convert_to_customer"], "sales.enquiry.add"),
+        **dict.fromkeys(["update", "set_status", "assign"], "sales.enquiry.change"),
+        "destroy": "sales.enquiry.delete",
+    }
 
     @extend_schema(parameters=_FILTERS, responses=_Doc)
     def list(self, request):
@@ -335,7 +347,8 @@ class EnquiryViewSet(viewsets.ViewSet):
         return Response(
             {
                 "salespeople": [
-                    {"id": i, "name": sales_rules.USERS[i]} for i in sales_rules.SALESPEOPLE
+                    {"id": str(user.pk), "name": user.full_name or user.email}
+                    for user in salespeople()
                 ],
                 "openStages": [EnquiryStatus.Stage.OPEN.value],
             }

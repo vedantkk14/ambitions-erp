@@ -1,4 +1,5 @@
 import { useHashRoute } from "../../lib/route";
+import { RequirePermission } from "../../shared/auth/ProtectedRoute";
 import { RoleSwitcher } from "../quotations/shared";
 import { EnquiriesListPage } from "./EnquiriesListPage";
 import { EnquiryFormPage } from "./EnquiryFormPage";
@@ -12,7 +13,7 @@ export function EnquiriesModule() {
   return (
     <div className="space-y-4">
       <RoleSwitcher />
-      {id === "new" ? <EnquiryFormPage /> : numeric !== undefined && view === "edit" ? <EnquiryFormPage key={numeric} id={numeric} /> : <EnquiriesListPage />}
+      {id === "new" ? <RequirePermission perm="sales.enquiry.add"><EnquiryFormPage /></RequirePermission> : numeric !== undefined && view === "edit" ? <RequirePermission perm="sales.enquiry.change"><EnquiryFormPage key={numeric} id={numeric} /></RequirePermission> : <EnquiriesListPage />}
     </div>
   );
 }
