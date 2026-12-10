@@ -38,7 +38,7 @@ const en = {
   "po.directTitle": "Direct purchase order", "po.directHint": "Buy from one supplier without an RFQ. Say why.",
   "po.pickLines": "Approved requisition lines", "po.pickSupplier": "Supplier", "po.chooseSupplier": "Choose a supplier",
   "po.directReason": "Why no RFQ?", "po.createDraft": "Create draft", "po.noOpenLines": "No approved requisition lines are waiting.",
-  "po.print": "Purchase Order", "po.sign": "Authorised signature",
+  "po.print": "Purchase Order", "po.receive": "Receive goods", "po.sign": "Authorised signature",
 } as const;
 
 export const { t } = createI18n(en);

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ArrowRight, Ban, Check, Download, Pencil, Send, Undo2, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, Ban, Check, Download, PackageCheck, Pencil, Send, Undo2, X } from "lucide-react";
 import { Button } from "../../../../components/ui/button";
 import { saveFile } from "../../components/documents-api";
 import { isConflict } from "../../api/http";
@@ -170,9 +170,11 @@ export function PoDetail({ id }: { id: string }) {
   const can = (a: PoAction) => !!po?.actions.includes(a);
   const editHref = `#${procurementPath("purchase-orders", id, "edit")}`;
   const blocked = po?.approval_block ?? "";
+  const receivable = !!po && ["APPROVED", "SENT", "PARTIALLY_RECEIVED"].includes(po.status) && allowed("receiving.create");
 
   const buttons: ReactNode = po && (
     <>
+      {receivable && <Button size="sm" asChild><a href={`#${procurementPath("receiving", "new")}?po=${po.number}`}><PackageCheck size={13} />{t("po.receive")}</a></Button>}
       {can("submit") && <Button size="sm" disabled={busy} onClick={() => run(() => poApi.act(po.number, "submit", po.version))}><Send size={13} />{t("po.submit")}</Button>}
       {can("approve") && <Button size="sm" disabled={busy || !!blocked} title={blocked || undefined} onClick={() => setDialog("approve")}><Check size={13} />{t("po.approve")}</Button>}
       {can("reject") && <Button size="sm" variant="outline" disabled={busy} onClick={() => setDialog("reject")}><X size={13} />{t("po.reject")}</Button>}
@@ -221,7 +223,7 @@ export function PoDetail({ id }: { id: string }) {
           </>
         )}
         actions={po && <>{buttons}{pdf}</>}
-        primaryAction={po && po.actions.length > 0 ? <div className="flex flex-wrap gap-2">{buttons}</div> : undefined}
+        primaryAction={po && (po.actions.length > 0 || receivable) ? <div className="flex flex-wrap gap-2">{buttons}</div> : undefined}
         meta={po ? [
           { label: t("po.total"), value: formatMoney(po.total, po.currency) },
           { label: t("po.expected"), value: formatDate(po.expected_delivery) },

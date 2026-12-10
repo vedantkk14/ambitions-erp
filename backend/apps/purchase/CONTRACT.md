@@ -126,5 +126,33 @@ short-close/ revisions/ pdf/`, and `rfqs/{number}/po-preview/`, `rfqs/{number}/c
 
 ## Still to come
 
-Stage 6 receiving, which writes `qty_received`.
+Stage 7 inspection, which releases received goods from QC hold.
 Minimum order quantities are stored on `ItemSupplier` but not yet used to round suggestions.
+
+## Material receipts
+
+`DRAFT → POSTED → CANCELLED`; a posted receipt also has `inspection_status`
+`PENDING → IN_PROGRESS → DONE` (set by inspection, Stage 7).
+
+### `selectors.get_receipts_pending_inspection() -> list[dict]`
+
+Posted receipts not yet inspected, oldest first: `receipt_number, po_number, supplier_code,
+supplier_dn_no, received_at, inspection_status, location` (QC hold code) and `lines`:
+`line_id, item_ref, sku, qty` (base unit), `uom, batch`.
+
+### Writes (`apps.purchase.receipt_services`)
+
+`create_receipt`, `update_receipt` (drafts), `post_receipt`, `cancel_receipt`.
+
+- Posting writes `RECEIPT` stock movements into the QC hold location, costed at the PO price
+  after discount × the order's rate (no VAT), raises the PO lines' `qty_received` and sets the
+  order to `PARTIALLY_RECEIVED` or `RECEIVED`. On order = ordered − received.
+- More than 2% above a line's balance needs `receiving.over_tolerance` and a reason.
+- A repeated delivery note number for a supplier is a warning, not an error.
+- A posted receipt can be cancelled only while inspection is `PENDING`; it reverses the stock
+  and the order quantities.
+
+### API
+
+`/api/v1/purchase/receipts/` (GET, POST), `counts/`, `open-orders/`, `{number}/` (GET, PUT),
+`{number}/post/`, `{number}/cancel/`.

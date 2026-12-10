@@ -2,7 +2,8 @@
 
 from decimal import Decimal
 
-from django.db.models import DecimalField, ExpressionWrapper, F, Sum
+from django.db.models import DecimalField, ExpressionWrapper, F, Sum, Value
+from django.db.models.functions import Greatest
 from django.utils import timezone
 
 from apps.core.auth import has_permission
@@ -59,7 +60,7 @@ def on_order_by_item(item_ids) -> dict:
             item_id__in=list(item_ids), is_active=True, po__status__in=PurchaseOrder.ON_ORDER
         )
         .values("item_id")
-        .annotate(open=Sum(balance))
+        .annotate(open=Sum(Greatest(balance, Value(ZERO))))
         .order_by()
     )
     return {r["item_id"]: max(r["open"] or ZERO, ZERO) for r in rows}

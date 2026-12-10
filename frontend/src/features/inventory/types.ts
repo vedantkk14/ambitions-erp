@@ -19,7 +19,7 @@ export interface StockLocation { code: string; name: string; isQcHold: boolean }
 export type StockStatus = "available" | "low" | "out" | "check";
 
 /* ---------- Movements (append-only) ---------- */
-export const MOVEMENT_TYPES = ["OPENING", "GRN", "ISSUE", "FG_RECEIPT", "DISPATCH", "TRANSFER_OUT", "TRANSFER_IN", "ADJUSTMENT", "RETURN"] as const;
+export const MOVEMENT_TYPES = ["OPENING", "GRN", "RECEIPT", "ISSUE", "FG_RECEIPT", "DISPATCH", "TRANSFER_OUT", "TRANSFER_IN", "ADJUSTMENT", "RETURN"] as const;
 export type MovementType = (typeof MOVEMENT_TYPES)[number];
 
 export interface SourceDoc { type: string; id: string; lineId?: string }

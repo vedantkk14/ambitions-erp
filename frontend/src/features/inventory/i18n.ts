@@ -50,7 +50,7 @@ const en = {
   "ledger.from": "From", "ledger.to": "To", "ledger.clearDates": "Clear dates",
   "ledger.empty": "No movements", "ledger.emptyBody": "Nothing matches. Check the filters and dates.",
   "inv.doc.import": "Import",
-  "inv.mv.OPENING": "Opening", "inv.mv.GRN": "Goods received", "inv.mv.ISSUE": "Material issue", "inv.mv.FG_RECEIPT": "FG receipt", "inv.mv.DISPATCH": "Dispatch",
+  "inv.mv.OPENING": "Opening", "inv.mv.GRN": "Goods received", "inv.mv.RECEIPT": "Material receipt", "inv.mv.ISSUE": "Material issue", "inv.mv.FG_RECEIPT": "FG receipt", "inv.mv.DISPATCH": "Dispatch",
   "inv.mv.TRANSFER_OUT": "Transfer out", "inv.mv.TRANSFER_IN": "Transfer in", "inv.mv.ADJUSTMENT": "Adjustment", "inv.mv.RETURN": "Return",
   /* import */
   "imp.title": "Import inventory", "imp.description": "Upload counted stock for existing items. Differences are posted as opening movements.",

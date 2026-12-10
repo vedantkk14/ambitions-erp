@@ -2,6 +2,7 @@ from django.urls import path
 
 from . import document_views as documents
 from . import po_views as po
+from . import receipt_views as receipts
 from . import rfq_views as rfq
 from . import supplier_views as sup
 from . import views
@@ -27,6 +28,16 @@ urlpatterns = [
     path(f"{_one}lock-instead/", views.LockInsteadView.as_view(), name="requisition-lock"),
     path("low-stock/", views.LowStockView.as_view(), name="low-stock"),
     path("items/", views.ItemOptionsView.as_view(), name="items"),
+    path("receipts/", receipts.ReceiptListView.as_view(), name="receipts"),
+    path("receipts/counts/", receipts.ReceiptCountsView.as_view(), name="receipt-counts"),
+    path("receipts/open-orders/", receipts.OpenOrdersView.as_view(), name="receipt-open-orders"),
+    path("receipts/<str:number>/", receipts.ReceiptView.as_view(), name="receipt"),
+    path("receipts/<str:number>/post/", receipts.ReceiptPostView.as_view(), name="receipt-post"),
+    path(
+        "receipts/<str:number>/cancel/",
+        receipts.ReceiptCancelView.as_view(),
+        name="receipt-cancel",
+    ),
     path("purchase-orders/", po.POListView.as_view(), name="orders"),
     path("purchase-orders/overview/", po.POOverviewView.as_view(), name="order-overview"),
     path("purchase-orders/direct/", po.DirectView.as_view(), name="order-direct"),

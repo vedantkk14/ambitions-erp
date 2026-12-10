@@ -2,7 +2,7 @@
 import { ApiError, refresh } from "../../../shared/auth/api";
 import { tokenStore } from "../../../shared/auth/tokenStore";
 
-export type OwnerType = "RFQ" | "PO" | "SUPPLIER";
+export type OwnerType = "RFQ" | "PO" | "SUPPLIER" | "RECEIPT";
 export type DocType = "QUOTATION" | "RFQ_SENT" | "EXCEL_TEMPLATE" | "PO_PDF" | "OTHER";
 export interface DocumentRow {
   id: number; doc_type: DocType; name: string; content_type: string; size: number; supplier_id: number | null;

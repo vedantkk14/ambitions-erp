@@ -1,5 +1,7 @@
 """Purchase requisitions. Quantities are in the item's base unit, money in fils."""
 
+from decimal import Decimal
+
 from django.conf import settings
 from django.db import models
 from django.utils.text import get_valid_filename
@@ -490,7 +492,7 @@ class PurchaseOrderLine(BaseModel):
     required_by = models.DateField(null=True, blank=True)
     expected_delivery = models.DateField(null=True, blank=True)
     late_by_days = models.PositiveIntegerField(default=0)
-    # Stock units. `qty_received` is written by receiving (Stage 6).
+    # Stock units. `qty_received` is written by receiving only.
     qty_received = models.DecimalField(max_digits=18, decimal_places=3, default=0)
     closed_qty = models.DecimalField(max_digits=18, decimal_places=3, default=0)
     # Stock units already counted as ordered on the requisition line.
@@ -503,7 +505,8 @@ class PurchaseOrderLine(BaseModel):
 
     @property
     def qty_balance(self):
-        return self.stock_qty - self.qty_received - self.closed_qty
+        """Still to arrive; never negative, even after an over-delivery."""
+        return max(self.stock_qty - self.qty_received - self.closed_qty, Decimal(0))
 
     def __str__(self):
         return f"{self.po_id}/{self.pk}"
@@ -559,6 +562,7 @@ class Document(BaseModel):
         RFQ = "RFQ", "RFQ"
         PO = "PO", "Purchase order"
         SUPPLIER = "SUPPLIER", "Supplier"
+        RECEIPT = "RECEIPT", "Material receipt"
 
     class Kind(models.TextChoices):
         QUOTATION = "QUOTATION", "Supplier quotation"
@@ -587,3 +591,83 @@ class Document(BaseModel):
 
     def __str__(self):
         return f"{self.owner_ref} {self.original_name}"
+
+
+class MaterialReceipt(BaseModel):
+    """Goods arriving against one purchase order. Posting puts them in QC hold."""
+
+    class Status(models.TextChoices):
+        DRAFT = "DRAFT", "Draft"
+        POSTED = "POSTED", "Posted"
+        CANCELLED = "CANCELLED", "Cancelled"
+
+    class Inspection(models.TextChoices):
+        PENDING = "PENDING", "Pending"
+        IN_PROGRESS = "IN_PROGRESS", "In progress"
+        DONE = "DONE", "Done"
+
+    number = models.CharField(max_length=30, unique=True)
+    po = models.ForeignKey(PurchaseOrder, on_delete=models.PROTECT, related_name="receipts")
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name="+")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
+    inspection_status = models.CharField(
+        max_length=12, choices=Inspection.choices, default=Inspection.PENDING
+    )
+    received_at = models.DateTimeField()
+    received_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name="+"
+    )
+    supplier_dn_no = models.CharField(max_length=60, blank=True)
+    vehicle_no = models.CharField(max_length=30, blank=True)
+    driver = models.CharField(max_length=80, blank=True)
+    over_reason = models.CharField(max_length=255, blank=True)
+    # The QC hold location the goods went into, set when posted.
+    location = models.ForeignKey(
+        Location, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    posted_at = models.DateTimeField(null=True, blank=True)
+    cancel_reason = models.CharField(max_length=500, blank=True)
+
+    class Meta:
+        ordering = ["-id"]
+
+    def __str__(self):
+        return self.number
+
+
+class MaterialReceiptLine(BaseModel):
+    receipt = models.ForeignKey(MaterialReceipt, on_delete=models.PROTECT, related_name="lines")
+    po_line = models.ForeignKey(
+        PurchaseOrderLine, on_delete=models.PROTECT, related_name="receipt_lines"
+    )
+    item = models.ForeignKey(Item, on_delete=models.PROTECT, related_name="+")
+    # In the order's purchase unit; `stock_qty` is the same amount in the item's base unit.
+    qty = models.DecimalField(max_digits=18, decimal_places=3)
+    purchase_uom = models.CharField(max_length=16)
+    stock_qty = models.DecimalField(max_digits=18, decimal_places=3)
+    batch = models.CharField(max_length=60, blank=True)
+    packages = models.PositiveIntegerField(null=True, blank=True)
+    net_weight = models.DecimalField(max_digits=18, decimal_places=3, null=True, blank=True)
+    remarks = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"{self.receipt_id}/{self.pk}"
+
+
+class MaterialReceiptEvent(models.Model):
+    receipt = models.ForeignKey(MaterialReceipt, on_delete=models.PROTECT, related_name="events")
+    action = models.CharField(max_length=160)
+    note = models.CharField(max_length=500, blank=True)
+    by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name="+"
+    )
+    at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["at", "id"]
+
+    def __str__(self):
+        return f"{self.receipt_id} {self.action}"

@@ -174,6 +174,7 @@ from .po_selectors import (  # noqa: E402, F401
     get_open_po_lines,
     on_order_by_item,
 )
+from .receipt_selectors import get_receipts_pending_inspection  # noqa: E402, F401
 from .rfq_selectors import (  # noqa: E402, F401
     compare_rfq,
     get_selected_lines_for_po,

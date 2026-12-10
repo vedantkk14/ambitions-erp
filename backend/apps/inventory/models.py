@@ -38,6 +38,7 @@ class StockMovement(models.Model):
     class Type(models.TextChoices):
         OPENING = "OPENING", "Opening"
         GRN = "GRN", "Goods received"
+        RECEIPT = "RECEIPT", "Material receipt"
         ISSUE = "ISSUE", "Material issue"
         FG_RECEIPT = "FG_RECEIPT", "Finished goods receipt"
         DISPATCH = "DISPATCH", "Dispatch"

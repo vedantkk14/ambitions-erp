@@ -70,7 +70,22 @@ def _supplier_parent(ref):
     return Parent("supplier.view", "supplier.edit", True) if found else None
 
 
-_PARENTS = {Owner.RFQ: _rfq_parent, Owner.PO: _po_parent, Owner.SUPPLIER: _supplier_parent}
+def _receipt_parent(ref):
+    from .models import MaterialReceipt
+
+    found = MaterialReceipt.objects.filter(number=ref).first()
+    if found is None:
+        return None
+    draft = found.status == MaterialReceipt.Status.DRAFT
+    return Parent("receiving.view", "receiving.create", draft)
+
+
+_PARENTS = {
+    Owner.RFQ: _rfq_parent,
+    Owner.PO: _po_parent,
+    Owner.SUPPLIER: _supplier_parent,
+    Owner.RECEIPT: _receipt_parent,
+}
 
 
 def parent_of(owner_type, owner_ref) -> Parent:

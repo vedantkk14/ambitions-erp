@@ -432,7 +432,8 @@ def approve_po(number, *, version, user=None) -> PurchaseOrder:
     if blocked:
         raise _error(blocked, "approval_not_allowed", 403)
     _check_supplier(po.supplier)
-    po.status = Status.APPROVED
+    # An order amended after goods arrived goes back to part-received.
+    po.status = Status.APPROVED if _nothing_received(po) else Status.PARTIALLY_RECEIVED
     po.approved_by, po.approved_at = user, timezone.now()
     po.save(user=user)
     if not po.revisions.exists():
@@ -532,7 +533,7 @@ def _refresh_shortages(pr_line):
             pr_line=pr_line,
             is_active=True,
             ordered_applied__gt=0,
-            po__status__in=PurchaseOrder.ON_ORDER,
+            po__status__in=(*PurchaseOrder.ON_ORDER, Status.RECEIVED),
         )
         .exclude(expected_delivery=None)
         .order_by("-expected_delivery")
