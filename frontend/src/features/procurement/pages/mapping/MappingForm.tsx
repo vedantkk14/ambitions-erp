@@ -7,14 +7,14 @@ import { ItemPicker } from "../../components/ItemPicker";
 import { SupplierPicker } from "../../components/SupplierPicker";
 import { MoneyInput } from "../../components/MoneyInput";
 import { HiddenValue } from "../suppliers/SupplierDetail";
-import { useFxRates, useItem, useMapping, useMappingsFor, useSaveMapping } from "../../hooks/queries";
+import { useFxRates, useItem, useLookups, useMapping, useMappingsFor, useSaveMapping } from "../../hooks/queries";
 import { useMe } from "../../hooks/use-me";
 import { navigate, useHashRoute } from "../../hooks/use-route";
 import { procurementPath } from "../../routes";
 import { fxToAed, pricePerBaseUom } from "../../lib/calc";
 import { daysUntil, formatDate, formatMoney, formatQty } from "../../lib/format";
 import { t } from "../../i18n";
-import { currencySchema, mappingFormSchema, uomSchema, type Mapping, type MappingFormValues, type MappingPayload } from "../../types";
+import { mappingFormSchema, type Mapping, type MappingFormValues, type MappingPayload } from "../../types";
 
 function toForm(m?: Mapping, itemId = ""): MappingFormValues {
   return {
@@ -37,6 +37,7 @@ function MappingForm({ id, mapping, initialItem, onReload }: { id?: string; mapp
   const { can } = useMe();
   const save = useSaveMapping(id);
   const fx = useFxRates();
+  const lookups = useLookups();
   const form = useForm<MappingFormValues, unknown, MappingPayload>({ resolver: zodResolver(mappingFormSchema), defaultValues: toForm(mapping, initialItem), mode: "onTouched" });
   const { register, control, watch, setValue, formState: { errors } } = form;
   const [itemId, supplierId, uom, conversion, price, currency, validTill, preferred] =
@@ -85,7 +86,7 @@ function MappingForm({ id, mapping, initialItem, onReload }: { id?: string; mapp
       </FormSection>
 
       <FormSection title={t("mapping.uomSection")} description={t("mapping.uomHelp")}>
-        <Field label={t("col.purchaseUom")} required><select className="proc-select" {...register("purchaseUom")}>{uomSchema.options.map((u) => <option key={u} value={u}>{u}</option>)}</select></Field>
+        <Field label={t("col.purchaseUom")} required><select className="proc-select" {...register("purchaseUom")}>{(lookups.data?.uoms ?? []).map((u) => <option key={u} value={u}>{u}</option>)}</select></Field>
         <Field label={t("mapping.conversion", { base: baseUom ?? "—" })} required error={errors.conversion?.message}
           hint={conv > 0 && baseUom ? t("mapping.conversionHint", { uom: uom ?? "", qty: formatQty(conv, baseUom) }) : undefined}>
           <input className="proc-input" type="number" step="0.001" min={0} inputMode="decimal" {...register("conversion")} />
@@ -94,7 +95,7 @@ function MappingForm({ id, mapping, initialItem, onReload }: { id?: string; mapp
       </FormSection>
 
       <FormSection title={t("mapping.priceSection")}>
-        <Field label={t("col.currency")} required><select className="proc-select" {...register("currency")}>{currencySchema.options.map((c) => <option key={c} value={c}>{c}</option>)}</select></Field>
+        <Field label={t("col.currency")} required><select className="proc-select" {...register("currency")}>{(lookups.data?.currencies ?? []).map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}</select></Field>
         {showPrice ? (
           <Field label={t("mapping.lastPricePer", { uom: uom ?? "" })} error={errors.lastPriceMinor?.message}
             hint={currency !== "AED" && fx.data ? t("mapping.fxHint", { rate: fx.data[currency ?? "AED"], aed: formatMoney(fxToAed(Number(price) || 0, fx.data[currency ?? "AED"])) }) : undefined}>

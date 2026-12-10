@@ -2,7 +2,7 @@
  * Pure procurement maths. Money is always integer minor units (fils / cents);
  * quantities are rounded to 3 decimals. No I/O, no dates — keep it testable.
  */
-export type Currency = "AED" | "USD" | "EUR";
+export type Currency = string;
 export type VatCode = "STD5" | "ZERO" | "RC";
 
 export const VAT_RATES: Record<VatCode, number> = { STD5: 0.05, ZERO: 0, RC: 0.05 };

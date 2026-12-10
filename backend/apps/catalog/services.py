@@ -516,3 +516,24 @@ def seed_items() -> int:
         )
         created += 1
     return created
+
+
+@transaction.atomic
+def ensure_seed_item(
+    *, ref: str, code: str, name: str, item_type: str, uom: str, specification: str = "", cost=0
+) -> Item:
+    """For other apps' seeds: return the item with this code, creating it if missing."""
+    existing = Item.objects.filter(code__iexact=code).first()
+    if existing:
+        return existing
+    unit = UnitOfMeasure.objects.get(code=uom)
+    return Item.objects.create(
+        ref=ref,
+        code=code,
+        name=name,
+        specification=specification,
+        item_type=ItemType.objects.get(code=item_type),
+        base_uom=unit,
+        sales_uom=unit,
+        unit_cost=cost,
+    )

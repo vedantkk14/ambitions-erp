@@ -14,7 +14,7 @@ const en = {
   "inv.kpi.error": "Couldn’t load the summary.", "inv.retry": "Retry",
   "inv.tab.all": "All", "inv.type.RM": "Raw material", "inv.type.FG": "Finished goods", "inv.type.Consumable": "Consumables", "inv.type.Spare": "Spares",
   "inv.col.sku": "SKU", "inv.col.material": "Material", "inv.col.spec": "Spec", "inv.col.location": "Location", "inv.col.batch": "Batch",
-  "inv.col.onHand": "On hand", "inv.col.locked": "Locked", "inv.col.inInspection": "In inspection", "inv.col.available": "Available",
+  "inv.col.onHand": "On hand", "inv.col.locked": "Locked", "inv.col.inInspection": "In inspection", "inv.col.available": "Available", "inv.col.onOrder": "On order",
   "inv.col.value": "Value (AED)", "inv.col.status": "Status",
   "inv.search": "Search SKU, material, spec…",
   "inv.status.available": "Available", "inv.status.low": "Low stock", "inv.status.out": "Out of stock", "inv.status.check": "Check",
@@ -24,7 +24,7 @@ const en = {
   "inv.filteredByImport": "Showing only the items from this import.", "inv.showAll": "Show all items",
   "inv.sheet.byLocation": "Stock by location and batch", "inv.sheet.noStock": "No stock in any location.", "inv.sheet.unitCost": "Average unit cost",
   "inv.sheet.reorder": "Reorder level", "inv.sheet.card": "Stock card", "inv.sheet.openLedger": "Open in Stock Ledger", "inv.sheet.importUpdate": "Import update",
-  "inv.sheet.tabStock": "Stock", "inv.sheet.tabLocks": "Locks",
+  "inv.sheet.tabStock": "Stock", "inv.sheet.tabLocks": "Reservations",
   /* material requests */
   "mr.standIn": "Temporary page. It stands in for Production’s Material Request page so stock locking can be tried.",
   "mr.showAll": "Show all requests", "mr.empty": "No material requests", "mr.requiredBy": "Required by",
@@ -42,7 +42,7 @@ const en = {
   "lock.kpi.active": "Active locks", "lock.kpi.value": "Locked value", "lock.kpi.partial": "Partially ready MRs", "lock.kpi.orphans": "Orphan locks",
   "lock.empty": "No locks", "lock.emptyBody": "Check and lock stock from a material request.",
   /* shortages */
-  "short.title": "Pending purchase", "short.create": "Create PR", "short.createHint": "Available in Stage 4", "short.empty": "No shortages waiting to be purchased",
+  "short.select": "Select {name}", "short.title": "Pending purchase", "short.empty": "No shortages waiting to be purchased",
   "short.summary": "by {date} · {n} MR",
   /* ledger */
   "ledger.title": "Stock ledger", "ledger.date": "Date", "ledger.type": "Movement", "ledger.qty": "Qty", "ledger.balance": "Balance",
@@ -50,7 +50,7 @@ const en = {
   "ledger.from": "From", "ledger.to": "To", "ledger.clearDates": "Clear dates",
   "ledger.empty": "No movements", "ledger.emptyBody": "Nothing matches. Check the filters and dates.",
   "inv.doc.import": "Import",
-  "inv.mv.OPENING": "Opening", "inv.mv.GRN": "Goods received", "inv.mv.ISSUE": "Material issue", "inv.mv.FG_RECEIPT": "FG receipt", "inv.mv.DISPATCH": "Dispatch",
+  "inv.mv.OPENING": "Opening", "inv.mv.GRN": "Goods received", "inv.mv.RECEIPT": "Material receipt", "inv.mv.ISSUE": "Material issue", "inv.mv.FG_RECEIPT": "FG receipt", "inv.mv.DISPATCH": "Dispatch",
   "inv.mv.TRANSFER_OUT": "Transfer out", "inv.mv.TRANSFER_IN": "Transfer in", "inv.mv.ADJUSTMENT": "Adjustment", "inv.mv.RETURN": "Return",
   /* import */
   "imp.title": "Import inventory", "imp.description": "Upload counted stock for existing items. Differences are posted as opening movements.",

@@ -12,12 +12,14 @@ export const LOCATIONS = [
   /** Stock here is "In inspection" and never available. */
   { code: "QC", name: "QC Hold", isQcHold: true },
 ] as const;
-export type LocationCode = (typeof LOCATIONS)[number]["code"];
+/** A `core.Location` code. `LOCATIONS` above only feeds the browser-side lock code (Stage 2). */
+export type LocationCode = string;
+export interface StockLocation { code: string; name: string; isQcHold: boolean }
 
 export type StockStatus = "available" | "low" | "out" | "check";
 
 /* ---------- Movements (append-only) ---------- */
-export const MOVEMENT_TYPES = ["OPENING", "GRN", "ISSUE", "FG_RECEIPT", "DISPATCH", "TRANSFER_OUT", "TRANSFER_IN", "ADJUSTMENT", "RETURN"] as const;
+export const MOVEMENT_TYPES = ["OPENING", "GRN", "RECEIPT", "ISSUE", "FG_RECEIPT", "DISPATCH", "TRANSFER_OUT", "TRANSFER_IN", "ADJUSTMENT", "RETURN"] as const;
 export type MovementType = (typeof MOVEMENT_TYPES)[number];
 
 export interface SourceDoc { type: string; id: string; lineId?: string }
@@ -148,8 +150,7 @@ export interface ImportCommitRow {
 }
 
 /* ---------- Material requests ----------
- * STAND-IN until Production ships its Material Request types. Replace these with theirs
- * and point `setMaterialRequestSource` at their API; nothing else here should need renaming.
+ * TEMP until Production ships its material requests; the backend stand-in is inventory/temp_mr.
  */
 export interface MaterialRequestLine { id: string; itemId: string; qty: number; uom: string }
 export interface MaterialRequest {

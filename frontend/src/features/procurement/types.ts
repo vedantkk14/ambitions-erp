@@ -2,8 +2,9 @@ import { z } from "zod";
 import { isValidTrn } from "./lib/calc";
 
 /* ---------- Shared ---------- */
-export const currencySchema = z.enum(["AED", "USD", "EUR"]);
-export const uomSchema = z.enum(["kg", "MT", "coil", "bundle", "pcs", "m", "roll"]);
+// Codes come from the backend masters (see `useLookups`), so these are open strings.
+export const currencySchema = z.string().min(3);
+export const uomSchema = z.string().min(1);
 export type Uom = z.infer<typeof uomSchema>;
 
 export interface Paginated<T> {
@@ -37,7 +38,9 @@ export type Attachment = z.infer<typeof attachmentSchema>;
 export const roleSchema = z.enum(["admin", "proc_manager", "buyer", "viewer", "director", "prod_manager", "supervisor"]);
 export type Role = z.infer<typeof roleSchema>;
 export const permissionSchema = z.enum([
-  "supplier.edit", "supplier.status", "supplier.bank", "price.view", "mapping.edit",
+  "purchase_requisition.view", "purchase_requisition.create",
+  "purchase_requisition.approve", "purchase_requisition.approve_unlimited", "rfq.view", "rfq.create",
+  "supplier.view", "supplier.edit", "supplier.status", "supplier.bank", "price.view", "mapping.edit",
   // Inventory: stock value columns/KPIs, and the Import Inventory page.
   "inventory.value", "inventory.import", "inventory.lock",
   // Production dashboard: machine-level detail (board, timelines, WO list) and cost/value fields.
@@ -56,7 +59,7 @@ export const meSchema = z.object({
 export type Me = z.infer<typeof meSchema>;
 
 /* ---------- Items ---------- */
-export const itemCategorySchema = z.enum(["GI wire", "PVC wire", "MS posts", "Zinc", "Fasteners", "Consumables"]);
+export const itemCategorySchema = z.string().min(1);
 export type ItemCategory = z.infer<typeof itemCategorySchema>;
 export const itemSchema = z.object({
   id: z.string(),

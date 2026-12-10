@@ -16,3 +16,22 @@ CSRF_COOKIE_SECURE = True
 X_FRAME_OPTIONS = "DENY"
 AUTH_COOKIE_SECURE = True
 CONTENT_SECURITY_POLICY = {"DIRECTIVES": {"default-src": ["'none'"], "frame-ancestors": ["'none'"]}}
+
+# Uploaded files (purchase documents). Local disk unless a bucket is named; an S3-compatible
+# store needs `django-storages[s3]` added to requirements (a shared change). Files are only
+# served through the authenticated API, so the bucket must stay private.
+if env("AWS_STORAGE_BUCKET_NAME", default=""):
+    STORAGES = {
+        "default": {
+            "BACKEND": "storages.backends.s3.S3Storage",
+            "OPTIONS": {
+                "bucket_name": env("AWS_STORAGE_BUCKET_NAME"),
+                "endpoint_url": env("AWS_S3_ENDPOINT_URL", default=None),
+                "region_name": env("AWS_S3_REGION_NAME", default=None),
+                "default_acl": None,
+                "querystring_auth": True,
+                "file_overwrite": False,
+            },
+        },
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }

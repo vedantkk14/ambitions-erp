@@ -8,12 +8,12 @@ import { useMe } from "../../procurement/hooks/use-me";
 import { useSearchParams } from "../../procurement/hooks/use-route";
 import { formatMoney } from "../../procurement/lib/format";
 import { inventoryApi, locationName } from "../api";
-import { inventoryKey, useInventorySummary, useRefreshInventory } from "../hooks";
+import { inventoryKey, useInventorySummary, useLocations, useRefreshInventory } from "../hooks";
 import { relativeTime } from "../lib/inventory";
 import { formatStockQty, Qty, ReorderNotSet, StockStatusChip } from "../components";
 import { ItemSheet } from "./ItemSheet";
 import { t } from "../i18n";
-import { ITEM_TYPES, LOCATIONS, type InventoryItem } from "../types";
+import { ITEM_TYPES, type InventoryItem } from "../types";
 
 const TYPE_LABEL = { RM: "inv.type.RM", FG: "inv.type.FG", Consumable: "inv.type.Consumable", Spare: "inv.type.Spare" } as const;
 const compactFmt = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 });
@@ -25,6 +25,7 @@ export function InventoryOverview() {
   const { can } = useMe();
   const showValue = can("inventory.value");
   const summary = useInventorySummary();
+  const locations = useLocations();
   const refresh = useRefreshInventory();
   const [params, setParams] = useSearchParams();
   const [selected, setSelected] = useState<InventoryItem | null>(null);
@@ -44,7 +45,7 @@ export function InventoryOverview() {
       id: "location", header: t("inv.col.location"), sortKey: "location",
       cell: (i) => {
         const places = new Set(i.stock.map((s) => s.location)).size;
-        return <span title={locationName(i.location)}>{i.location}{places > 1 && !params.get("location") && <span className="count-chip !inline-flex">+{places - 1}</span>}</span>;
+        return <span title={locationName(i.location)}>{i.location || "—"}{places > 1 && !params.get("location") && <span className="count-chip !inline-flex">+{places - 1}</span>}</span>;
       },
       csv: (i) => i.stock.map((s) => `${s.location}${s.batch ? `/${s.batch}` : ""}:${s.qty}`).join("; "),
     },
@@ -53,6 +54,11 @@ export function InventoryOverview() {
       cell: (i) => <Qty qty={i[key]} item={i} className={cn(key === "available" && "font-semibold", (key === "locked" || key === "inInspection") && !i[key] && "text-muted-foreground")} />,
       csv: (i) => `${i[key]} ${i.uom}`,
     })),
+    {
+      id: "onOrder", header: t("inv.col.onOrder"), align: "end",
+      cell: (i) => <Qty qty={i.onOrder} item={i} className={i.onOrder ? undefined : "text-muted-foreground"} />,
+      csv: (i) => `${i.onOrder} ${i.uom}`,
+    },
     ...(showValue ? [{ id: "value", header: t("inv.col.value"), sortKey: "valueFils", align: "end" as const, cell: (i: InventoryItem) => formatMoney(i.valueFils), csv: (i: InventoryItem) => ((i.valueFils ?? 0) / 100).toFixed(2) }] : []),
     {
       id: "status", header: t("inv.col.status"),
@@ -128,7 +134,7 @@ export function InventoryOverview() {
         )}
         statusTabs={[{ value: "", label: t("inv.tab.all") }, ...ITEM_TYPES.map((x) => ({ value: x, label: t(TYPE_LABEL[x]) }))]}
         filters={[
-          { key: "location", label: t("inv.col.location"), options: LOCATIONS.map((l) => ({ value: l.code, label: l.code })) },
+          { key: "location", label: t("inv.col.location"), options: (locations.data ?? []).map((l) => ({ value: l.code, label: l.code })) },
           { key: "status", label: t("inv.col.status"), options: FILTER_STATUSES.map((x) => ({ value: x, label: t(STATUS_LABEL[x]) })) },
           { key: "inspection", label: t("inv.col.inInspection"), options: [{ value: "1", label: t("inv.kpi.inspectionDetail") }] },
         ]}
@@ -152,7 +158,7 @@ export function InventoryOverview() {
               <StockStatusChip status={i.status} />
             </div>
             <p className="inv-card-qty">{formatStockQty(i.available, i.uom)}</p>
-            <p className="text-[11px] text-muted-foreground">{t("inv.col.onHand")} {formatStockQty(i.onHand, i.uom)} · {t("inv.col.locked")} {formatStockQty(i.locked, i.uom)}{i.inInspection > 0 && ` · ${t("inv.col.inInspection")} ${formatStockQty(i.inInspection, i.uom)}`}</p>
+            <p className="text-[11px] text-muted-foreground">{t("inv.col.onHand")} {formatStockQty(i.onHand, i.uom)} · {t("inv.col.locked")} {formatStockQty(i.locked, i.uom)}{i.inInspection > 0 && ` · ${t("inv.col.inInspection")} ${formatStockQty(i.inInspection, i.uom)}`}{i.onOrder > 0 && ` · ${t("inv.col.onOrder")} ${formatStockQty(i.onOrder, i.uom)}`}</p>
             <p className="truncate text-[13px] font-medium">{i.name}</p>
             <p className="text-[11px] text-muted-foreground">{locationName(i.location)}{showValue && i.valueFils != null && ` · ${formatMoney(i.valueFils)}`}</p>
           </div>

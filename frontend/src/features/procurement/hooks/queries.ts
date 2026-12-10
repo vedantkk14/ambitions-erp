@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { dashboardApi, itemsApi, mappingsApi, suppliersApi, configApi, type ListParams } from "../api";
+import { dashboardApi, itemsApi, lookups, mappingsApi, suppliersApi, configApi, type ListParams } from "../api";
 import type { MappingPayload, SupplierPayload, SupplierStatus } from "../types";
 
 const k = {
@@ -18,6 +18,7 @@ export function useCountsQuery(key: readonly unknown[], fn: (p: ListParams) => P
 
 /* ---------- Dashboard / config ---------- */
 export const useProcurementDashboard = () => useQuery({ queryKey: ["procurement", "dashboard"], queryFn: dashboardApi.get });
+export const useLookups = () => useQuery({ queryKey: ["procurement", "lookups"], queryFn: lookups, staleTime: 5 * 60_000 });
 export const useFxRates = () => useQuery({ queryKey: ["procurement", "fx"], queryFn: configApi.fx, staleTime: Infinity });
 
 /* ---------- Items ---------- */
@@ -51,13 +52,6 @@ export function useSetSupplierStatus(id: string) {
     onSuccess: invalidate,
   });
 }
-export function useSupplierAttachments(id: string) {
-  const invalidate = useInvalidate();
-  const add = useMutation({ mutationFn: (f: { name: string; size: number; type: string; url?: string }) => suppliersApi.addAttachment(id, f), onSuccess: invalidate });
-  const remove = useMutation({ mutationFn: (attId: string) => suppliersApi.removeAttachment(id, attId), onSuccess: invalidate });
-  return { add, remove };
-}
-
 /* ---------- Mappings ---------- */
 export const mappingsKey = k.mappings;
 export const useMapping = (id?: string) => useQuery({ queryKey: [...k.mappings, "detail", id], queryFn: () => mappingsApi.get(id!), enabled: !!id });

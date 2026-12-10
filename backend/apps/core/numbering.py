@@ -12,6 +12,9 @@ DOCUMENT_PREFIXES = {
     "RFQ": "Request for quotation",
     "PO": "Purchase order",
     "GRN": "Goods receipt",
+    "RCV": "Material receipt",
+    "QI": "Quality inspection",
+    "PRT": "Purchase return",
     "SRN": "Supplier return",
     "MR": "Material request",
     "ADJ": "Stock adjustment",
@@ -20,4 +23,5 @@ DOCUMENT_PREFIXES = {
     "WO": "Work order",
     "QC": "Quality control",
     "JC": "Job card",
+    "LCK": "Stock reservation",
 }

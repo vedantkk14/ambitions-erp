@@ -93,9 +93,9 @@ export function parseUom(raw: string): string | undefined {
   const v = raw.trim().toLowerCase();
   return UOMS.find((u) => u.toLowerCase() === v);
 }
-export function parseLocation(raw: string): string | undefined {
+export function parseLocation(raw: string, locations: readonly { code: string; name: string }[] = LOCATIONS): string | undefined {
   const v = raw.trim().toLowerCase();
-  return LOCATIONS.find((l) => l.code.toLowerCase() === v || l.name.toLowerCase() === v)?.code;
+  return locations.find((l) => l.code.toLowerCase() === v || l.name.toLowerCase() === v)?.code;
 }
 
 export interface ExistingItem {
@@ -118,14 +118,14 @@ export const balanceKey = (location: string, batch: string) => `${location}|${ba
  * A row's qty is the counted stock for its item + location + batch.
  * `existing` is keyed by lower-cased SKU (SKUs match case-insensitively).
  */
-export function buildReview(rows: unknown[][], mapping: ColumnMapping, existing: Map<string, ExistingItem>): ReviewRow[] {
+export function buildReview(rows: unknown[][], mapping: ColumnMapping, existing: Map<string, ExistingItem>, locations?: readonly { code: string; name: string }[]): ReviewRow[] {
   const cell = (r: unknown[], f: ImportField) => (mapping[f] == null ? undefined : r[mapping[f]!]);
   const rowKey = (r: unknown[]) => {
     const sku = cleanText(cell(r, "sku")).toLowerCase();
     if (!sku) return "";
     const raw = cleanText(cell(r, "location"));
     const batch = existing.get(sku)?.batchTracked ? cleanText(cell(r, "batch")) : "";
-    return `${sku}|${balanceKey(parseLocation(raw) ?? raw, batch)}`;
+    return `${sku}|${balanceKey(parseLocation(raw, locations) ?? raw, batch)}`;
   };
   const counts = new Map<string, number>();
   for (const r of rows) {
@@ -149,7 +149,7 @@ export function buildReview(rows: unknown[][], mapping: ColumnMapping, existing:
 
     const uom = rawUom ? parseUom(rawUom) : undefined;
     if (rawUom && !uom) errors.push({ code: "unknownUom", value: rawUom });
-    const location = rawLoc ? parseLocation(rawLoc) : undefined;
+    const location = rawLoc ? parseLocation(rawLoc, locations) : undefined;
     if (rawLoc && !location) errors.push({ code: "unknownLocation", value: rawLoc });
     if (cost !== null && (Number.isNaN(cost) || cost < 0)) errors.push({ code: "badNumber", field: "unitCost", value: cleanText(cell(r, "unitCost")) });
 

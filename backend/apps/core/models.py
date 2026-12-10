@@ -222,8 +222,11 @@ class Location(LookupBase):
         ORGANISATION = "ORGANISATION", "Organisation"
         STORE = "STORE", "Store"
         WAREHOUSE = "WAREHOUSE", "Warehouse"
+        QC_HOLD = "QC_HOLD", "QC hold"
+        WIP = "WIP", "Work in progress"
+        SCRAP = "SCRAP", "Scrap"
 
-    location_type = models.CharField(max_length=20, choices=Type.choices, default=Type.ORGANISATION)
+    location_type = models.CharField(max_length=20, choices=Type.choices, default=Type.STORE)
     warehouse_name = models.CharField(max_length=120, blank=True)
     contact_number = models.CharField(max_length=30, blank=True)
     contact_number_2 = models.CharField(max_length=30, blank=True)

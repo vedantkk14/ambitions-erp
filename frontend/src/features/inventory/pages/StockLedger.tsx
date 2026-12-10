@@ -5,16 +5,17 @@ import { useMe } from "../../procurement/hooks/use-me";
 import { useSearchParams } from "../../procurement/hooks/use-route";
 import { formatMoney } from "../../procurement/lib/format";
 import { ledgerApi, locationName } from "../api";
-import { ledgerKey, useItemOptions } from "../hooks";
+import { ledgerKey, useItemOptions, useLocations } from "../hooks";
 import { exactTime, formatStockQty, movementLabel, SignedQty, SourceDocLink } from "../components";
 import { t } from "../i18n";
-import { LOCATIONS, MOVEMENT_TYPES, type LedgerRow } from "../types";
+import { MOVEMENT_TYPES, type LedgerRow } from "../types";
 
 /** `#inventory/ledger`: every stock movement. Running balance appears for one item + location. */
 export function StockLedger() {
   const { can } = useMe();
   const [params, setParams] = useSearchParams();
   const items = useItemOptions();
+  const locations = useLocations();
   const from = params.get("from") ?? "";
   const to = params.get("to") ?? "";
   const showBalance = !!(params.get("item") && params.get("location"));
@@ -46,7 +47,7 @@ export function StockLedger() {
       extraParams={{ from: from || undefined, to: to || undefined }}
       filters={[
         { key: "item", label: t("inv.col.material"), options: items.data ?? [] },
-        { key: "location", label: t("inv.col.location"), options: LOCATIONS.map((l) => ({ value: l.code, label: l.code })) },
+        { key: "location", label: t("inv.col.location"), options: (locations.data ?? []).map((l) => ({ value: l.code, label: l.code })) },
         { key: "type", label: t("ledger.type"), options: MOVEMENT_TYPES.map((x) => ({ value: x, label: movementLabel(x) })) },
       ]}
       toolbarExtra={

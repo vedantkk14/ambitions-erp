@@ -50,5 +50,12 @@ def items_by_ref(refs) -> dict[str, Item]:
     return {item.ref: item for item in Item.objects.filter(ref__in=[r for r in refs if r])}
 
 
+def stocked_items():
+    """Active items whose type is held in stock."""
+    return Item.objects.filter(item_type__is_stocked=True, is_active=True).select_related(
+        "item_type", "base_uom"
+    )
+
+
 def uoms_by_id(ids) -> dict[int, UnitOfMeasure]:
     return UnitOfMeasure.objects.in_bulk([i for i in ids if i])

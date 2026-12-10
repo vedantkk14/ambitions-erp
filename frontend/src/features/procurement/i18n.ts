@@ -7,7 +7,7 @@ import { createI18n } from "../../lib/i18n";
  */
 const en = {
   /* nav */
-  "nav.dashboard": "Procurement Dashboard", "nav.suppliers": "Suppliers", "nav.mapping": "Item-Supplier Mapping", "nav.pending": "Pending Purchase",
+  "nav.dashboard": "Procurement Dashboard", "nav.suppliers": "Suppliers", "nav.mapping": "Item-Supplier Mapping", "nav.pending": "Pending Purchase", "nav.requisitions": "Purchase Requisitions", "nav.rfqs": "RFQs", "nav.orders": "Purchase Orders", "nav.receiving": "Receiving", "nav.inspection": "Inspection", "nav.grn": "Goods Receipt Notes",
   /* roles / dev */
   "role.admin": "Admin", "role.proc_manager": "Procurement manager", "role.buyer": "Buyer", "role.viewer": "Viewer",
   "role.director": "Director", "role.prod_manager": "Production manager", "role.supervisor": "Supervisor",
@@ -133,6 +133,10 @@ const en = {
   "import.badPrice": "price is not a number", "import.preview": "Preview", "import.valid": "{n} valid", "import.invalid": "{n} with errors",
   "import.line": "Line", "import.ok": "OK", "import.skipNote": "{n} row(s) with errors will be skipped.", "import.allGood": "All rows are valid.",
   "import.importN": "Import {n} rows",
+  "doc.general": "General", "doc.upload": "Add file", "doc.none": "No files yet.", "doc.view": "View {name}", "doc.download": "Download {name}",
+  "doc.deleteTitle": "Delete this file?", "doc.loadFailed": "We couldn't load the files.",
+  "doc.type.QUOTATION": "Quotation", "doc.type.RFQ_SENT": "RFQ as sent", "doc.type.EXCEL_TEMPLATE": "Quote template",
+  "doc.type.PO_PDF": "Purchase order PDF", "doc.type.OTHER": "Other",
 } as const;
 
 export type I18nKey = keyof typeof en;
