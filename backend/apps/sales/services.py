@@ -252,3 +252,95 @@ def seed_customers() -> int:
             created += 1
             CustomerContact.objects.create(customer=customer, name=person, email=email, phone=phone)
     return created
+
+
+@transaction.atomic
+def seed_demo_quotations(*, user=None) -> int:
+    """Create labelled demo documents once; never overwrite existing records or users."""
+    from datetime import timedelta
+    from decimal import Decimal
+
+    from django.utils import timezone
+
+    from apps.accounts.selectors import permission_codes, salespeople
+    from apps.catalog.selectors import list_items
+    from apps.core.models import Country, Location, StateCounty
+    from apps.core.selectors import list_lookups
+
+    from .models import Quotation, QuotationActivity
+    from .quotation_services import save_quotation
+    from .rules import Actor
+
+    user = user or salespeople().first()
+    if user is None:
+        raise ValueError("Create a quotation-enabled user before seeding demo documents.")
+    actor = Actor(str(user.pk), user.full_name or user.email, frozenset(permission_codes(user)))
+    products = list(list_items(is_active=True, can_sell=True).order_by("code"))
+    clients = list(Customer.objects.filter(status="active").order_by("code"))
+    if not products or not clients:
+        raise ValueError("Seed catalog and sales masters before demo documents.")
+    country = list_lookups(Country).filter(code="AE").first()
+    state = list_lookups(StateCounty).filter(country=country).first() if country else None
+    location = list_lookups(Location, is_active=True).first()
+    today = timezone.localdate()
+    created = 0
+    for index, status in enumerate(
+        ["draft", "draft", "pending_approval", "approved", "sent", "won", "lost", "expired"]
+    ):
+        ref = f"DEMO-QT-{index + 1:03d}"
+        if Quotation.objects.filter(enquiry_ref=ref).exists():
+            continue
+        item, customer = products[index % len(products)], clients[index % len(clients)]
+        date = today - timedelta(days=45 if status == "expired" else index * 2)
+        data = {
+            "customer": customer,
+            "contact_id": None,
+            "salesperson_id": str(user.pk),
+            "project_name": f"Demo — {item.name}",
+            "enquiry_ref": ref,
+            "date": date,
+            "valid_until": date + timedelta(days=30),
+            "currency": "AED",
+            "exchange_rate": Decimal("1"),
+            "price_basis": "Delivered",
+            "site_country": country,
+            "site_state": state,
+            "issuing_location": location,
+            "site_location": "Dubai",
+            "payment_terms": "30 days from invoice",
+            "delivery_period": "2–3 weeks",
+            "notes": "Dummy data for development and training.",
+            "sector": EnquirySector.objects.first(),
+            "job_type": JobType.objects.first(),
+            "scope_of_work": ScopeOfWork.objects.first(),
+            "lines": [
+                {
+                    "itemId": item.ref,
+                    "description": item.name,
+                    "specification": item.specification,
+                    "uom": item.sales_uom.symbol,
+                    "uomId": item.sales_uom_id,
+                    "qty": Decimal(10 + index * 5),
+                    "unitPrice": item.unit_price,
+                    "unitCost": item.unit_cost,
+                    "discountPct": Decimal("20" if status == "pending_approval" else "0"),
+                    "vatPct": Decimal("5"),
+                }
+            ],
+        }
+        quote = save_quotation(data, actor=actor)
+        # Seed only the newly created row, without running global expiry or changing user data.
+        quote.status = status
+        if status == "lost":
+            quote.lost_reason = "Timeline"
+            quote.lost_note = "Demo customer selected an earlier delivery date."
+        quote.version += 1
+        quote.save()
+        QuotationActivity.objects.create(
+            quotation=quote,
+            user_name=actor.name,
+            action="Demo scenario prepared",
+            note=f"Sample {status.replace('_', ' ')} quotation.",
+        )
+        created += 1
+    return created

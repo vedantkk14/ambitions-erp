@@ -53,8 +53,8 @@ async function decode<T>(response: Response): Promise<T> {
   if (data === undefined) throw new ApiError(502, "Received an invalid response from the server. Please try again.", "invalid_response");
   return data as T;
 }
-async function raw<T>(path: string, body?: unknown, method = body === undefined ? "GET" : "POST", authenticated = true, signal?: AbortSignal) {
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
+async function raw<T>(path: string, body?: unknown, method = body === undefined ? "GET" : "POST", authenticated = true, signal?: AbortSignal, requestHeaders?: Record<string, string>) {
+  const headers: Record<string, string> = { ...requestHeaders, "Content-Type": "application/json" };
   if (method !== "GET") headers["X-CSRFToken"] = csrf();
   if (authenticated && tokenStore.get()) headers.Authorization = `Bearer ${tokenStore.get()}`;
   let response: Response;
@@ -83,8 +83,8 @@ export async function refresh(): Promise<AuthResult> {
   }
   return refreshFlight;
 }
-export async function authApi<T>(path: string, body?: unknown, method?: string, retry = true, signal?: AbortSignal): Promise<T> {
-  try { return await raw<T>(path, body, method, true, signal); }
+export async function authApi<T>(path: string, body?: unknown, method?: string, retry = true, signal?: AbortSignal, requestHeaders?: Record<string, string>): Promise<T> {
+  try { return await raw<T>(path, body, method, true, signal, requestHeaders); }
   catch (error) {
     if (error instanceof ApiError && error.status === 401 && !retry) {
       tokenStore.set(null); loginRedirect(); throw error;
@@ -92,7 +92,7 @@ export async function authApi<T>(path: string, body?: unknown, method?: string, 
     if (error instanceof ApiError && error.status === 401 && retry) {
       try { await refresh(); }
       catch { tokenStore.set(null); loginRedirect(); throw error; }
-      return authApi<T>(path, body, method, false, signal);
+      return authApi<T>(path, body, method, false, signal, requestHeaders);
     }
     throw error;
   }
@@ -105,7 +105,7 @@ export async function signOut() {
 }
 
 
-export function apiRequest<T>(path: string, body?: unknown, method?: string, signal?: AbortSignal): Promise<T> {
+export function apiRequest<T>(path: string, body?: unknown, method?: string, signal?: AbortSignal, headers?: Record<string, string>): Promise<T> {
   if (!path.startsWith("/api/v1/")) throw new Error("Expected an API v1 path.");
-  return authApi<T>(path, body, method, true, signal);
+  return authApi<T>(path, body, method, true, signal, headers);
 }

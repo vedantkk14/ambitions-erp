@@ -2,7 +2,8 @@ import {
   LayoutDashboard, Handshake, ShoppingCart, Warehouse, Factory, Database,
   Inbox, MessageSquare, FileText, ClipboardList, Boxes, Upload,
   LayoutGrid, Tags, Thermometer, Ruler, ListChecks, BriefcaseBusiness,
-  ListTodo, Wrench, Globe, Map as MapIcon, Banknote, MapPin, Megaphone, History, Lock } from "lucide-react";
+  ListTodo, Wrench, Globe, Map as MapIcon, Banknote, MapPin, Megaphone, History, Lock,
+  Gauge, PackageCheck, Hammer, Tablet, AlertTriangle } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { PROCUREMENT_PAGES } from "../../features/procurement/routes";
 import { t } from "../../features/procurement/i18n";
@@ -29,9 +30,30 @@ export const navigationGroups: NavigationGroup[] = [
     { label: "Material Requests (temp)", path: "inventory/material-requests", icon: ListChecks },
     { label: "Import Inventory", path: "inventory/import", icon: Upload },
   ] }] },
-  { label: "Production", icon: Factory, sections: [{ items: [
-    { label: "Production Dashboard", path: "production/dashboard", icon: LayoutGrid },
-  ] }] },
+  { label: "Production", icon: Factory, sections: [
+    { label: "Overview", items: [
+      { label: "Production Dashboard", path: "production/dashboard", icon: LayoutGrid },
+    ] },
+    { label: "Planning", items: [
+      { label: "Production Requests", path: "production/requests", icon: ClipboardList },
+      { label: "Work Orders", path: "production/work-orders", icon: ListTodo },
+      { label: "Capacity", path: "production/capacity", icon: Gauge },
+    ] },
+    { label: "Shop Floor", items: [
+      { label: "Material Requests", path: "production/material-requests", icon: PackageCheck },
+      { label: "Job Cards", path: "production/job-cards", icon: Hammer },
+      { label: "Shop-floor View", path: "production/shop-floor", icon: Tablet },
+    ] },
+    { label: "Quality", items: [
+      { label: "QC Queue", path: "production/qc", icon: ListChecks },
+      { label: "Rejections", path: "production/rejections", icon: AlertTriangle },
+    ] },
+    { label: "Setup", items: [
+      ["Work Centres", "work-centres"], ["Machines", "machines"], ["Operators", "operators"],
+      ["Shifts & Calendar", "shifts"], ["Reason Codes", "reason-codes"],
+      ["Routings", "routings"], ["BOMs", "boms"],
+    ].map(([label, slug]) => ({ label, path: `production/${slug}`, icon: Wrench })) },
+  ] },
   { label: "Master Data", icon: Database, sections: [
     { label: "Material & Inventory Masters", items: [
       { label: "Items", path: "masters/items", icon: Tags },

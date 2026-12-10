@@ -13,7 +13,7 @@ import { t } from "../i18n";
 import { MACHINE_STATES, type MachineSnapshot } from "../types";
 
 const NO_SIGNAL_MIN = 10;
-export const noSignal = (m: MachineSnapshot, now: number) => now - new Date(m.lastSignalAt).getTime() > NO_SIGNAL_MIN * MIN;
+export const noSignal = (m: MachineSnapshot, now: number) => m.telemetryAvailable !== false && now - new Date(m.lastSignalAt).getTime() > NO_SIGNAL_MIN * MIN;
 const minutesIn = (m: MachineSnapshot, now: number) => (now - new Date(m.stateSince).getTime()) / MIN;
 /** Down first (longest first), then setup / maintenance / idle, running last. */
 export const sortMachines = (ms: MachineSnapshot[], now: number) =>
@@ -74,7 +74,7 @@ export function MachineCard({ m, now, onOpen, tv }: { m: MachineSnapshot; now: n
           <p className="prd-mc-name">{m.name}</p>
           <p className="prd-mc-sub">{m.id} · {famLabel(m.family)}</p>
         </div>
-        <MachineStateChip state={m.state} offShift={off} />
+        {m.recordedStatus ? <span className="status-badge">{m.recordedStatus}</span> : <MachineStateChip state={m.state} offShift={off} />}
       </div>
       {m.state !== "running" && !off && m.reason && (
         <p className="prd-mc-reason">{reasonLabel(m.reason)} · {fmtDuration(minutesIn(m, now))}</p>
@@ -85,9 +85,9 @@ export function MachineCard({ m, now, onOpen, tv }: { m: MachineSnapshot; now: n
           <ProgressBar produced={m.currentWo.producedQty} planned={m.currentWo.plannedQty} label={`${m.currentWo.no} progress`} />
           <p className="prd-mc-meta">{fmtQty(m.currentWo.producedQty, m.unit)} / {fmtQty(m.currentWo.plannedQty, m.unit)}</p>
         </div>
-      ) : <p className="prd-mc-meta mt-3">{t("prd.m.noWo")}</p>}
+      ) : <p className="prd-mc-meta mt-3">{m.telemetryAvailable === false ? "Machine status · execution data pending" : t("prd.m.noWo")}</p>}
       <div className="prd-mc-foot">
-        <span>{m.state === "running" ? t("prd.m.speed", { speed: fmtNum(m.speed, m.unit === "kg" ? 0 : 1), unit: m.unit }) : "—"}</span>
+        <span>{m.state === "running" && m.telemetryAvailable !== false ? t("prd.m.speed", { speed: fmtNum(m.speed, m.unit === "kg" ? 0 : 1), unit: m.unit }) : "—"}</span>
         <span>{t("prd.m.inState", { state: off ? t("prd.m.offShift") : stateLabel(m.state), dur: fmtDuration(minutesIn(m, now)) })}</span>
       </div>
       {lost && (
@@ -111,15 +111,15 @@ export function MachineSheet({ id, onClose, now }: { id: string | null; onClose:
       {q.isError ? <DataState error onRetry={() => q.refetch()} /> : !m ? <div className="skeleton h-48" /> : (
         <div className="prd-sheet">
           <div className="flex flex-wrap items-center gap-2">
-            <MachineStateChip state={m.state} offShift={!m.onShift} />
+            {m.recordedStatus ? <span className="status-badge">{m.recordedStatus}</span> : <MachineStateChip state={m.state} offShift={!m.onShift} />}
             <span className="text-sm text-muted-foreground">{m.reason && m.state !== "running" ? `${reasonLabel(m.reason)} · ` : ""}{fmtDuration(minutesIn(m, now))}</span>
             {noSignal(m, now) && <span className="prd-nosignal is-inline"><Radio size={11} />{t("prd.m.noSignal")}</span>}
           </div>
-          <dl className="proc-meta is-plain">
+          {m.telemetryAvailable === false ? <p className="text-sm text-muted-foreground">Recorded machine status. Output and execution data will connect in later milestones.</p> : <dl className="proc-meta is-plain">
             <div><dt>{t("prd.m.today")}</dt><dd>{fmtNum(m.todayKg)} kg <span className="text-muted-foreground">/ {fmtNum(m.todayPlannedKg)} kg · {fmtPct(attainment(m.todayKg, m.todayPlannedKg), 0)}</span></dd></div>
             <div><dt>{t("prd.wo.rate")}</dt><dd>{m.state === "running" ? t("prd.m.speed", { speed: fmtNum(m.speed, 1), unit: m.unit }) : "—"}</dd></div>
             {m.currentWo && <div className="col-span-full"><dt>{t("prd.wo.col.wo")}</dt><dd>{m.currentWo.no} · {m.currentWo.product}<ProgressBar produced={m.currentWo.producedQty} planned={m.currentWo.plannedQty} /></dd></div>}
-          </dl>
+          </dl>}
           <section>
             <h3 className="prd-h3">{t("prd.m.timeline")}</h3>
             <Timeline dayStart={new Date(m.dayStart).getTime()} bands={m.timeline} />
