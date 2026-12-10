@@ -1,5 +1,10 @@
 PERMISSIONS = [
-    ("purchase_order.approve", "Approve purchase orders"),
+    ("purchase_order.view", "View purchase orders"),
+    ("purchase_order.create", "Create, edit and amend purchase orders"),
+    ("purchase_order.approve", "Approve purchase orders up to the limit"),
+    ("purchase_order.approve_unlimited", "Approve purchase orders of any value"),
+    ("purchase_order.send", "Send purchase orders to suppliers"),
+    ("purchase_order.cancel", "Cancel and short-close purchase orders"),
     ("purchase_requisition.view", "View purchase requisitions"),
     ("purchase_requisition.create", "Create and edit purchase requisitions"),
     ("purchase_requisition.approve", "Approve purchase requisitions up to the limit"),

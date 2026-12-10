@@ -10,6 +10,7 @@ import { Banner } from "../../components/Field";
 import { tokenStore } from "../../../../shared/auth/tokenStore";
 import { daysUntil, formatDate } from "../../lib/format";
 import { procurementPath } from "../../routes";
+import { CreatePos } from "../po/CreatePos";
 import { usePrMutation } from "../requisitions/shared";
 import { readFile, rfqApi, RfqError, type Entry, type Rfq } from "./api";
 import { Comparison } from "./Comparison";
@@ -89,6 +90,7 @@ export function RfqDetail({ id }: { id: string }) {
   const target = useRef<Entry | null>(null);
   const warnings = (action.data as Rfq | undefined)?.warnings ?? [];
   const rows = action.error instanceof RfqError ? action.error.rows : [];
+  const canOrder = !!tokenStore.user()?.permissions.includes("purchase_order.create");
 
   const upload = async (file: File | undefined) => {
     const entry = target.current;
@@ -119,7 +121,9 @@ export function RfqDetail({ id }: { id: string }) {
             {rfq.selected.map((g) => <Banner key={g.supplier_name} tone="success">{t("rfq.selected")}: {g.supplier_name} — {g.lines.map((l) => `${l.sku} ${l.qty} ${l.uom}`).join(", ")}</Banner>)}
           </>
         )}
+        primaryAction={rfq?.status === "EVALUATED" && canOrder ? <CreatePos rfq={rfq.number} version={rfq.version} /> : undefined}
         actions={rfq && <>
+          {rfq.status === "EVALUATED" && canOrder && <CreatePos rfq={rfq.number} version={rfq.version} />}
           {rfq.actions.includes("send") && <Button size="sm" variant={rfq.status === "DRAFT" ? "default" : "outline"} onClick={() => { setPicked([]); setDialog("send"); }}><Send size={13} />{t("rfq.addSuppliers")}</Button>}
           {rfq.actions.includes("cancel") && <Button size="sm" variant="ghost" onClick={() => setDialog("cancel")}><Ban size={13} />{t("rfq.cancel")}</Button>}
         </>}

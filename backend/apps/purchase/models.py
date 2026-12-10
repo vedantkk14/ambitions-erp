@@ -389,6 +389,164 @@ class RFQEvent(models.Model):
         return f"{self.rfq_id} {self.action}"
 
 
+class PurchaseOrder(BaseModel):
+    """Money is in minor units of `currency`; `total_aed` is in fils. Quantities on lines are in
+    the purchase unit, with `stock_qty` in the item's base unit."""
+
+    class Status(models.TextChoices):
+        DRAFT = "DRAFT", "Draft"
+        PENDING_APPROVAL = "PENDING_APPROVAL", "Pending approval"
+        APPROVED = "APPROVED", "Approved"
+        SENT = "SENT", "Sent"
+        PARTIALLY_RECEIVED = "PARTIALLY_RECEIVED", "Partially received"
+        RECEIVED = "RECEIVED", "Received"
+        CLOSED = "CLOSED", "Closed"
+        SHORT_CLOSED = "SHORT_CLOSED", "Short closed"
+        CANCELLED = "CANCELLED", "Cancelled"
+
+    # Quantities on these orders are still expected to arrive.
+    ON_ORDER = (Status.APPROVED, Status.SENT, Status.PARTIALLY_RECEIVED)
+    # Free to change.
+    EDITABLE = (Status.DRAFT,)
+
+    number = models.CharField(max_length=30, unique=True)
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name="orders")
+    buyer = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name="+"
+    )
+    rfq = models.ForeignKey(RFQ, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    currency = models.ForeignKey(Currency, on_delete=models.PROTECT, related_name="+")
+    fx_rate_to_aed = models.DecimalField(max_digits=18, decimal_places=6, default=1)
+    payment_terms = models.CharField(max_length=40, blank=True)
+    delivery_terms = models.CharField(max_length=80, blank=True)
+    delivery_location = models.ForeignKey(
+        Location, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    expected_delivery = models.DateField(null=True, blank=True)
+    notes = models.TextField(blank=True)
+    other_charges = models.BigIntegerField(default=0)
+    subtotal = models.BigIntegerField(default=0)
+    discount_total = models.BigIntegerField(default=0)
+    vat_total = models.BigIntegerField(default=0)
+    total = models.BigIntegerField(default=0)
+    total_aed = models.BigIntegerField(default=0)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT)
+    revision_no = models.PositiveIntegerField(default=0)
+    direct_reason = models.CharField(max_length=500, blank=True)
+    reject_reason = models.CharField(max_length=500, blank=True)
+    cancel_reason = models.CharField(max_length=500, blank=True)
+    short_close_reason = models.CharField(max_length=500, blank=True)
+    submitted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name="+"
+    )
+    submitted_at = models.DateTimeField(null=True)
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name="+"
+    )
+    approved_at = models.DateTimeField(null=True)
+    sent_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name="+"
+    )
+    sent_at = models.DateTimeField(null=True)
+    cancelled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name="+"
+    )
+    cancelled_at = models.DateTimeField(null=True)
+
+    class Meta:
+        ordering = ["-id"]
+
+    def __str__(self):
+        return self.number
+
+
+class PurchaseOrderLine(BaseModel):
+    class Vat(models.TextChoices):
+        VAT5 = "VAT5", "VAT 5%"
+        ZERO = "ZERO", "Zero rated"
+        REVERSE_CHARGE = "REVERSE_CHARGE", "Reverse charge"
+
+    po = models.ForeignKey(PurchaseOrder, on_delete=models.PROTECT, related_name="lines")
+    pr_line = models.ForeignKey(
+        PurchaseRequisitionLine, on_delete=models.PROTECT, related_name="po_lines"
+    )
+    rfq_selection = models.ForeignKey(
+        RFQSelection, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    item = models.ForeignKey(Item, on_delete=models.PROTECT, related_name="+")
+    supplier_item_code = models.CharField(max_length=60, blank=True)
+    qty = models.DecimalField(max_digits=18, decimal_places=3)
+    purchase_uom = models.CharField(max_length=16)
+    # Stock units in one purchase unit.
+    conversion = models.DecimalField(max_digits=18, decimal_places=6, default=1)
+    stock_qty = models.DecimalField(max_digits=18, decimal_places=3)
+    unit_price = models.BigIntegerField(default=0)
+    discount_pct = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    vat_code = models.CharField(max_length=16, choices=Vat.choices, default=Vat.VAT5)
+    net_amount = models.BigIntegerField(default=0)
+    discount_amount = models.BigIntegerField(default=0)
+    vat_amount = models.BigIntegerField(default=0)
+    line_total = models.BigIntegerField(default=0)
+    required_by = models.DateField(null=True, blank=True)
+    expected_delivery = models.DateField(null=True, blank=True)
+    late_by_days = models.PositiveIntegerField(default=0)
+    # Stock units. `qty_received` is written by receiving (Stage 6).
+    qty_received = models.DecimalField(max_digits=18, decimal_places=3, default=0)
+    closed_qty = models.DecimalField(max_digits=18, decimal_places=3, default=0)
+    # Stock units already counted as ordered on the requisition line.
+    ordered_applied = models.DecimalField(max_digits=18, decimal_places=3, default=0)
+    over_reason = models.CharField(max_length=255, blank=True)
+    closed_reason = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    @property
+    def qty_balance(self):
+        return self.stock_qty - self.qty_received - self.closed_qty
+
+    def __str__(self):
+        return f"{self.po_id}/{self.pk}"
+
+
+class PurchaseOrderRevision(models.Model):
+    """Revision 0 is the order as first approved; each amendment adds one."""
+
+    po = models.ForeignKey(PurchaseOrder, on_delete=models.PROTECT, related_name="revisions")
+    revision_no = models.PositiveIntegerField()
+    snapshot = models.JSONField()
+    change_summary = models.TextField(blank=True)
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name="+"
+    )
+    changed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["revision_no"]
+        constraints = [
+            models.UniqueConstraint(fields=["po", "revision_no"], name="purchase_po_revision_once")
+        ]
+
+    def __str__(self):
+        return f"{self.po_id} rev {self.revision_no}"
+
+
+class PurchaseOrderEvent(models.Model):
+    po = models.ForeignKey(PurchaseOrder, on_delete=models.PROTECT, related_name="events")
+    action = models.CharField(max_length=160)
+    note = models.CharField(max_length=500, blank=True)
+    by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name="+"
+    )
+    at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"{self.po_id} {self.action}"
+
+
 def document_path(instance, filename):
     """`<owner type>/<document number>/<file name>`; storage keeps clashing names apart."""
     return f"{instance.owner_type.lower()}/{instance.owner_ref}/{get_valid_filename(filename)}"

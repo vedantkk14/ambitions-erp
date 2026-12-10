@@ -653,6 +653,34 @@ def return_shortages(shortage_ids) -> None:
 
 
 @transaction.atomic
+def mark_shortages_ordered(arrivals: dict) -> None:
+    """`{shortage id: expected arrival date}`: open shortages become ORDERED.
+
+    A shortage is flagged late when the goods are due after the day they are needed.
+    """
+    rows = Shortage.objects.select_for_update().filter(pk__in=list(arrivals))
+    for shortage in rows.exclude(status__in=Shortage.CLOSED):
+        arrival = arrivals[shortage.pk]
+        shortage.status = Shortage.Status.ORDERED
+        shortage.expected_arrival = arrival
+        shortage.will_be_late = bool(shortage.required_by and arrival > shortage.required_by)
+        shortage.save(update_fields=["status", "expected_arrival", "will_be_late", "updated_at"])
+
+
+@transaction.atomic
+def unmark_shortages_ordered(shortage_ids) -> None:
+    """The order behind these shortages was cancelled or reduced: back to being in a requisition."""
+    rows = Shortage.objects.select_for_update().filter(
+        pk__in=list(shortage_ids), status=Shortage.Status.ORDERED
+    )
+    for shortage in rows:
+        shortage.status = Shortage.Status.IN_PR
+        shortage.expected_arrival = None
+        shortage.will_be_late = None
+        shortage.save(update_fields=["status", "expected_arrival", "will_be_late", "updated_at"])
+
+
+@transaction.atomic
 def cover_shortage(shortage_id, *, user=None) -> ReservationReceipt:
     """Stock has arrived: reserve for the shortage's own line and shrink the shortage."""
     found = Shortage.objects.select_related("item").filter(pk=shortage_id).first()

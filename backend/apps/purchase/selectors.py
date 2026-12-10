@@ -167,7 +167,13 @@ def get_approved_pr_lines() -> list[dict]:
     ]
 
 
-# RFQ reads are part of this public API.
+# RFQ and purchase order reads are part of this public API.
+from .po_selectors import (  # noqa: E402, F401
+    get_expected_arrival,
+    get_on_order,
+    get_open_po_lines,
+    on_order_by_item,
+)
 from .rfq_selectors import (  # noqa: E402, F401
     compare_rfq,
     get_selected_lines_for_po,

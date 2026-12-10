@@ -14,7 +14,7 @@ const en = {
   "inv.kpi.error": "Couldn’t load the summary.", "inv.retry": "Retry",
   "inv.tab.all": "All", "inv.type.RM": "Raw material", "inv.type.FG": "Finished goods", "inv.type.Consumable": "Consumables", "inv.type.Spare": "Spares",
   "inv.col.sku": "SKU", "inv.col.material": "Material", "inv.col.spec": "Spec", "inv.col.location": "Location", "inv.col.batch": "Batch",
-  "inv.col.onHand": "On hand", "inv.col.locked": "Locked", "inv.col.inInspection": "In inspection", "inv.col.available": "Available",
+  "inv.col.onHand": "On hand", "inv.col.locked": "Locked", "inv.col.inInspection": "In inspection", "inv.col.available": "Available", "inv.col.onOrder": "On order",
   "inv.col.value": "Value (AED)", "inv.col.status": "Status",
   "inv.search": "Search SKU, material, spec…",
   "inv.status.available": "Available", "inv.status.low": "Low stock", "inv.status.out": "Out of stock", "inv.status.check": "Check",

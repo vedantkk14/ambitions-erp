@@ -54,6 +54,11 @@ export function InventoryOverview() {
       cell: (i) => <Qty qty={i[key]} item={i} className={cn(key === "available" && "font-semibold", (key === "locked" || key === "inInspection") && !i[key] && "text-muted-foreground")} />,
       csv: (i) => `${i[key]} ${i.uom}`,
     })),
+    {
+      id: "onOrder", header: t("inv.col.onOrder"), align: "end",
+      cell: (i) => <Qty qty={i.onOrder} item={i} className={i.onOrder ? undefined : "text-muted-foreground"} />,
+      csv: (i) => `${i.onOrder} ${i.uom}`,
+    },
     ...(showValue ? [{ id: "value", header: t("inv.col.value"), sortKey: "valueFils", align: "end" as const, cell: (i: InventoryItem) => formatMoney(i.valueFils), csv: (i: InventoryItem) => ((i.valueFils ?? 0) / 100).toFixed(2) }] : []),
     {
       id: "status", header: t("inv.col.status"),
@@ -153,7 +158,7 @@ export function InventoryOverview() {
               <StockStatusChip status={i.status} />
             </div>
             <p className="inv-card-qty">{formatStockQty(i.available, i.uom)}</p>
-            <p className="text-[11px] text-muted-foreground">{t("inv.col.onHand")} {formatStockQty(i.onHand, i.uom)} · {t("inv.col.locked")} {formatStockQty(i.locked, i.uom)}{i.inInspection > 0 && ` · ${t("inv.col.inInspection")} ${formatStockQty(i.inInspection, i.uom)}`}</p>
+            <p className="text-[11px] text-muted-foreground">{t("inv.col.onHand")} {formatStockQty(i.onHand, i.uom)} · {t("inv.col.locked")} {formatStockQty(i.locked, i.uom)}{i.inInspection > 0 && ` · ${t("inv.col.inInspection")} ${formatStockQty(i.inInspection, i.uom)}`}{i.onOrder > 0 && ` · ${t("inv.col.onOrder")} ${formatStockQty(i.onOrder, i.uom)}`}</p>
             <p className="truncate text-[13px] font-medium">{i.name}</p>
             <p className="text-[11px] text-muted-foreground">{locationName(i.location)}{showValue && i.valueFils != null && ` · ${formatMoney(i.valueFils)}`}</p>
           </div>

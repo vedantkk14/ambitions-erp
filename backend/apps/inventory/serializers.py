@@ -58,6 +58,7 @@ class StockRowSerializer(serializers.Serializer):
     locked = serializers.FloatField()
     in_inspection = serializers.FloatField()
     available = serializers.FloatField()
+    on_order = serializers.FloatField()
     status = serializers.CharField()
     unit_cost = serializers.IntegerField(allow_null=True)
     value = serializers.IntegerField(allow_null=True)

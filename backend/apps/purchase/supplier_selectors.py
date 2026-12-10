@@ -259,6 +259,7 @@ def item_rows(q) -> list[dict]:
         lots.setdefault(balance.item_id, []).append(balance)
     locks, costs = stock.locked_by_lot(ids), stock.average_costs(ids)
     levels = {s.item_id: s for s in stock.stock_levels()}
+    ordering = stock.on_order_by_item(ids)
     rows = []
     for item in items:
         category = (item.material_type or item.item_type).name
@@ -280,7 +281,7 @@ def item_rows(q) -> list[dict]:
                 "base_uom": item.base_uom.symbol,
                 "on_hand": totals["on_hand"],
                 "available": totals["available"],
-                "on_order": stock.get_on_order(item.ref) if hasattr(stock, "get_on_order") else 0,
+                "on_order": ordering.get(item.pk, 0),
                 "min_stock": level.reorder_level if level and level.reorder_level else 0,
             }
         )

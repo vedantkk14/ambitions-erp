@@ -70,3 +70,10 @@ export async function saveDocument(d: DocumentRow) {
   Object.assign(document.createElement("a"), { href: url, download: d.name }).click();
   URL.revokeObjectURL(url);
 }
+
+/** Download any authenticated purchase file, e.g. the PO PDF. */
+export async function saveFile(path: string, name: string) {
+  const url = URL.createObjectURL(await (await send(path)).blob());
+  Object.assign(document.createElement("a"), { href: url, download: name }).click();
+  URL.revokeObjectURL(url);
+}

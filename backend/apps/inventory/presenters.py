@@ -56,6 +56,7 @@ def stock_rows(params, include_empty=False):
         lots.setdefault(balance.item_id, []).append(balance)
     costs = selectors.average_costs(ids)
     locks = selectors.locked_by_lot(ids)
+    ordering = selectors.on_order_by_item(ids)
     updated = dict(
         StockMovement.objects.filter(item_id__in=ids)
         .values_list("item_id")
@@ -99,6 +100,7 @@ def stock_rows(params, include_empty=False):
                 "locked": float(totals["locked"]),
                 "in_inspection": float(totals["in_inspection"]),
                 "available": float(totals["available"]),
+                "on_order": float(ordering.get(item.pk, 0)),
                 "status": _status(selectors.summarise(every, avg, locks)["available"], reorder),
                 "unit_cost": int(avg.quantize(Decimal(1))),
                 "value": totals["value"],

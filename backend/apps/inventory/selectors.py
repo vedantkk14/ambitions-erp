@@ -108,12 +108,29 @@ def summarise(rows, avg_cost: Decimal, locks=None) -> dict:
     }
 
 
+def on_order_by_item(item_ids) -> dict:
+    """`{item pk: quantity}` still expected on approved purchase orders (base unit)."""
+    from apps.purchase.selectors import on_order_by_item as purchase_on_order
+
+    return purchase_on_order(item_ids)
+
+
 def get_stock_summary(item_id: str, location_id=None) -> dict:
-    """on_hand, locked, in_inspection, available, value. `item_id` is `Item.ref`."""
+    """on_hand, locked, in_inspection, available, on_order, value. `item_id` is `Item.ref`."""
     item = get_item(item_id)
     rows = list(balances([item.pk], location_id))
     avg = average_costs([item.pk]).get(item.pk, ZERO)
-    return summarise(rows, avg, locked_by_lot([item.pk]))
+    summary = summarise(rows, avg, locked_by_lot([item.pk]))
+    return {**summary, "on_order": on_order_by_item([item.pk]).get(item.pk, ZERO)}
+
+
+def find_shortage(source_id: str, source_line_id: str):
+    """The open shortage raised by one line of a request, or `None`."""
+    return (
+        Shortage.objects.filter(source_id=source_id, source_line_id=source_line_id)
+        .exclude(status__in=Shortage.CLOSED)
+        .first()
+    )
 
 
 def get_available(item_ref: str) -> Decimal:

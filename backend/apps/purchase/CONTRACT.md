@@ -86,7 +86,45 @@ RFQ or purchase order cannot be deleted (put it on hold); deleted rows are retir
 Reading needs `supplier.view`, writing `supplier.edit` / `mapping.edit`, status `supplier.status`;
 bank details need `supplier.bank` and last prices `price.view`.
 
+## Purchase orders
+
+Statuses: `DRAFT → PENDING_APPROVAL → APPROVED → SENT → PARTIALLY_RECEIVED → RECEIVED → CLOSED`,
+plus `SHORT_CLOSED` and `CANCELLED`. An order counts as **on order** while it is `APPROVED`,
+`SENT` or `PARTIALLY_RECEIVED`.
+
+### Reads for other modules (`apps.purchase.selectors`)
+
+| Function | Returns |
+| --- | --- |
+| `get_on_order(item_ref)` | `Decimal` still to arrive, in the item's base unit. |
+| `get_expected_arrival("<MR no>/<line id>")` | `{expected_arrival: date \| None, will_be_late: bool \| None, status: str}` |
+| `get_open_po_lines(supplier_code=None)` | Lines with a balance: `po_number, line_id, supplier_code, item_ref, sku, uom, qty_ordered, qty_received, qty_balance, purchase_uom, conversion, expected_delivery, overdue` |
+
+`inventory.selectors.get_stock_summary(item_ref)` includes the same figure as `on_order`.
+
+### Writes (`apps.purchase.po_services`)
+
+`create_pos_from_rfq`, `create_po_direct`, `update_po` (drafts only), `submit_po`, `approve_po`,
+`reject_po`, `send_po`, `amend_po`, `cancel_po`, `short_close_po`. All take the order's `version`
+(the RFQ's for `create_pos_from_rfq`) and the acting `user`.
+
+- Approval needs `purchase_order.approve` and a different person from the creator/submitter.
+  Above `PURCHASE_ORDER_APPROVAL_LIMIT_AED` (setting, default 50,000) it needs
+  `purchase_order.approve_unlimited`.
+- Approval marks requisition quantities as ordered, sets linked shortages to `ORDERED` with an
+  expected arrival (through `inventory.services.mark_shortages_ordered`) and updates the
+  supplier's last price. Cancel and short close hand the open quantity back.
+- Approved orders change only through `amend_po`, which keeps a revision. A higher total goes
+  back to `PENDING_APPROVAL`.
+- Receiving (Stage 6) will write `PurchaseOrderLine.qty_received`, in the item's base unit.
+
+### API (`/api/v1/purchase/`)
+
+`purchase-orders/` (list), `purchase-orders/overview/`, `purchase-orders/direct/`,
+`purchase-orders/{number}/` (GET, PUT) with `submit/ approve/ reject/ send/ amend/ cancel/
+short-close/ revisions/ pdf/`, and `rfqs/{number}/po-preview/`, `rfqs/{number}/create-pos/`.
+
 ## Still to come
 
-Stage 5 sets `qty_ordered` and the PARTIALLY_ORDERED, ORDERED and CLOSED statuses.
+Stage 6 receiving, which writes `qty_received`.
 Minimum order quantities are stored on `ItemSupplier` but not yet used to round suggestions.

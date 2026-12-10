@@ -1,6 +1,7 @@
 from django.urls import path
 
 from . import document_views as documents
+from . import po_views as po
 from . import rfq_views as rfq
 from . import supplier_views as sup
 from . import views
@@ -26,6 +27,29 @@ urlpatterns = [
     path(f"{_one}lock-instead/", views.LockInsteadView.as_view(), name="requisition-lock"),
     path("low-stock/", views.LowStockView.as_view(), name="low-stock"),
     path("items/", views.ItemOptionsView.as_view(), name="items"),
+    path("purchase-orders/", po.POListView.as_view(), name="orders"),
+    path("purchase-orders/overview/", po.POOverviewView.as_view(), name="order-overview"),
+    path("purchase-orders/direct/", po.DirectView.as_view(), name="order-direct"),
+    path("purchase-orders/<str:number>/", po.POView.as_view(), name="order"),
+    path("purchase-orders/<str:number>/submit/", po.SubmitView.as_view(), name="order-submit"),
+    path("purchase-orders/<str:number>/approve/", po.ApproveView.as_view(), name="order-approve"),
+    path("purchase-orders/<str:number>/reject/", po.RejectView.as_view(), name="order-reject"),
+    path("purchase-orders/<str:number>/send/", po.SendView.as_view(), name="order-send"),
+    path("purchase-orders/<str:number>/amend/", po.AmendView.as_view(), name="order-amend"),
+    path("purchase-orders/<str:number>/cancel/", po.CancelView.as_view(), name="order-cancel"),
+    path(
+        "purchase-orders/<str:number>/short-close/",
+        po.ShortCloseView.as_view(),
+        name="order-short-close",
+    ),
+    path(
+        "purchase-orders/<str:number>/revisions/",
+        po.RevisionsView.as_view(),
+        name="order-revisions",
+    ),
+    path("purchase-orders/<str:number>/pdf/", po.PdfView.as_view(), name="order-pdf"),
+    path("rfqs/<str:number>/po-preview/", po.RfqPreviewView.as_view(), name="rfq-po-preview"),
+    path("rfqs/<str:number>/create-pos/", po.CreateFromRfqView.as_view(), name="rfq-create-pos"),
     path("documents/", documents.DocumentListView.as_view(), name="documents"),
     path("documents/<int:pk>/", documents.DocumentView.as_view(), name="document"),
     path(

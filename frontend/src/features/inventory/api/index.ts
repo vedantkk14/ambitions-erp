@@ -23,7 +23,7 @@ const get = <T,>(path: string) => apiRequest<T>(`${BASE}${path}`);
 interface StockDto {
   id: string; sku: string; name: string; type: ItemType; spec: string; uom: Uom; batch_tracked: boolean;
   reorder_level: number | null; location: string; stock: StockAtLocation[]; on_hand: number; locked: number;
-  in_inspection: number; available: number; status: StockStatus; unit_cost: number | null; value: number | null;
+  in_inspection: number; available: number; on_order: number; status: StockStatus; unit_cost: number | null; value: number | null;
   updated_at: string | null;
 }
 interface MovementDto {
@@ -47,7 +47,7 @@ const toItem = (d: StockDto): InventoryItem => ({
   id: d.id, sku: d.sku, name: d.name, type: d.type, spec: d.spec, uom: d.uom, batchTracked: d.batch_tracked,
   reorderLevel: d.reorder_level, altUom: altUom(d.uom), packs: {},
   location: d.location, stock: d.stock, onHand: d.on_hand, locked: d.locked, inInspection: d.in_inspection,
-  available: d.available, onOrder: 0, status: d.status, unitCostFils: d.unit_cost, valueFils: d.value,
+  available: d.available, onOrder: d.on_order ?? 0, status: d.status, unitCostFils: d.unit_cost, valueFils: d.value,
   updatedAt: d.updated_at ?? "",
 });
 
