@@ -351,3 +351,69 @@ def quotation_event(enquiry, event: str, *, customer=None) -> None:
             )
     if target is not None:
         _move(row, target)
+
+
+def seed_demo_enquiries(*, user) -> int:
+    """Create a handful of labelled demo enquiries once; idempotent across reruns."""
+    from apps.accounts.selectors import permission_codes
+
+    from .rules import Actor
+
+    actor = Actor(str(user.pk), user.full_name or user.email, frozenset(permission_codes(user)))
+    sources = {row.code: row for row in EnquirySource.objects.all()}
+    statuses = {row.code: row for row in EnquiryStatus.objects.all()}
+    plan = [
+        (
+            "Khalid Al Marzouqi",
+            "050 900 1001",
+            "WEBSITE",
+            "NEW",
+            "Chain-link fencing for a warehouse yard.",
+        ),
+        (
+            "Fatima Al Suwaidi",
+            "050 900 1002",
+            "REFERRAL",
+            "CONTACTED",
+            "Welded mesh panels, 500 sqm.",
+        ),
+        (
+            "Omar Haddad",
+            "050 900 1003",
+            "GOOGLE_ADS",
+            "SITE_VISIT",
+            "Palisade fencing, site survey needed.",
+        ),
+        (
+            "Mariam Yousef",
+            "050 900 1004",
+            "INSTAGRAM",
+            "QUOTE_SENT",
+            "Gabion boxes for a landscaping project.",
+        ),
+        ("Ahmed Rashid", "050 900 1005", "WALK_IN", "WON", "Chain-link fencing, repeat customer."),
+        (
+            "Sara Abdullah",
+            "050 900 1006",
+            "COLD_CALL",
+            "LOST",
+            "Welded mesh, went with another supplier.",
+        ),
+    ]
+    created = 0
+    for name, mobile, source_code, status_code, requirements in plan:
+        tag = f"[DEMO] {requirements}"
+        if Enquiry.objects.filter(requirements=tag).exists():
+            continue
+        source = sources.get(source_code)
+        if source is None:
+            continue
+        row = create_enquiry(
+            {"name": name, "mobile": mobile, "source": source, "requirements": tag},
+            actor=actor,
+        )
+        created += 1
+        target = statuses.get(status_code)
+        if target is not None and target.pk != row.status_id:
+            set_status(row.pk, target.pk, actor=actor)
+    return created
