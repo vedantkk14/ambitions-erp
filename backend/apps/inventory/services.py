@@ -19,6 +19,9 @@ from apps.core.exceptions import DomainError
 
 from .selectors import get_available, get_item, to_base_qty
 
+# Consumers must not treat these placeholder functions as persistent stock writes.
+IS_STUB = True
+
 
 @dataclass(frozen=True)
 class Reservation:

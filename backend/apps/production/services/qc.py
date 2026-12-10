@@ -81,17 +81,26 @@ def complete_qc_inspection(
             {"accepted": "accepted + rework + scrap must equal the inspected quantity."}
         )
 
-    result_rows = {result_row.pk: result_row for result_row in row.results.select_for_update()}
-    failed_mandatory = False
+    result_rows = {
+        result_row.pk: result_row
+        for result_row in row.results.select_for_update().select_related("parameter")
+    }
+    submitted = set()
     for entry in results:
+        if entry["result_id"] in submitted:
+            raise ValidationError({"results": "Submit each checklist result once."})
+        submitted.add(entry["result_id"])
         result_row = result_rows.get(entry["result_id"])
         if result_row is None:
             raise ValidationError({"results": "Unknown checklist result."})
         result_row.value = entry.get("value", "")
         result_row.passed = bool(entry["passed"])
         save(result_row, user)
-        if not result_row.passed and result_row.parameter.mandatory:
-            failed_mandatory = True
+    if any(result.parameter.mandatory and result.passed is None for result in result_rows.values()):
+        raise ValidationError({"results": "Complete every mandatory checklist result."})
+    failed_mandatory = any(
+        result.parameter.mandatory and result.passed is False for result in result_rows.values()
+    )
     if failed_mandatory and accepted_q > 0:
         if not has_permission(user, "qc.override"):
             raise DomainError(
@@ -123,6 +132,7 @@ def complete_qc_inspection(
             qty_base=accepted_q,
             location=location,
             batch_number=f"{wo.number}-{batch_seq}",
+            production_ref=wo.number,
             user=user,
         )
         wo.qty_accepted_base += accepted_q

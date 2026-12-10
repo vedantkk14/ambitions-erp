@@ -7,7 +7,7 @@ from django.db.models import Q, Sum
 from django.db.models.functions import TruncDate, TruncHour
 from django.utils import timezone
 
-from ..models import JobCard, Machine, ProductionOutput, WorkOrder, WorkOrderOperation
+from ..models import JobCard, Machine, ProductionOutput, QCInspection, WorkOrder, WorkOrderOperation
 from ..selectors import work_order_risk
 
 HUNDRED = Decimal(100)
@@ -20,7 +20,8 @@ def _pct(numerator, denominator):
 
 
 def dashboard(*, date_from=None, date_to=None, shift=None, work_centre=None):
-    outputs = ProductionOutput.objects.filter(is_correction=False)
+    # Corrections are negative ledger entries and must participate in every aggregate.
+    outputs = ProductionOutput.objects.all()
     if date_from:
         outputs = outputs.filter(at__date__gte=date_from)
     if date_to:
@@ -39,7 +40,14 @@ def dashboard(*, date_from=None, date_to=None, shift=None, work_centre=None):
     work_orders = WorkOrder.objects.exclude(status="DRAFT").exclude(status="CANCELLED")
     if work_centre:
         work_orders = work_orders.filter(operations__work_centre=work_centre).distinct()
-    accepted = work_orders.aggregate(q=Sum("qty_accepted_base"))["q"] or Decimal(0)
+    inspections = QCInspection.objects.filter(status="COMPLETED", work_order__in=work_orders)
+    if date_from:
+        inspections = inspections.filter(at__date__gte=date_from)
+    if date_to:
+        inspections = inspections.filter(at__date__lte=date_to)
+    if shift:
+        inspections = inspections.filter(work_order__in=work_orders.filter(job_cards__shift=shift))
+    accepted = inspections.aggregate(q=Sum("accepted_base"))["q"] or Decimal(0)
 
     # "Plan for this period": scope planned_base to work orders whose planned window
     # overlaps the requested date range, instead of every non-draft/cancelled order ever

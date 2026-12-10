@@ -20,13 +20,16 @@ def next_ref(prefix):
 def fakes_allowed():
     if not getattr(settings, "PRODUCTION_USE_INTEGRATION_FAKES", False):
         return False
-    if not (settings.DEBUG or settings.SETTINGS_MODULE.endswith(".test")):
+    module = getattr(settings, "SETTINGS_MODULE", "") or ""
+    if not (settings.DEBUG or module.endswith(".test")):
         raise IntegrationUnavailable("Integration fakes are restricted to development and tests.")
     return True
 
 
-def real(app_label, name):
+def real(app_label, name, *, boundary="services"):
     from importlib import import_module
 
-    module = import_module(f"apps.{app_label}.services")
+    module = import_module(f"apps.{app_label}.{boundary}")
+    if getattr(module, "IS_STUB", False):
+        return None
     return getattr(module, name, None)

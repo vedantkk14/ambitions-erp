@@ -12,6 +12,7 @@ from decimal import Decimal
 from apps.production.exceptions import IntegrationUnavailable
 
 from ._fake_support import fakes_allowed, next_ref, real
+from .catalog import item
 
 FAKE_STOCK: dict[int, Decimal] = {}
 
@@ -21,9 +22,13 @@ def require_inventory():
 
 
 def get_available(*, item_id, location=None):
-    call = real("inventory", "get_available")
+    call = real("inventory", "get_available", boundary="selectors")
     if call is not None:
-        return call(item_id=item_id, location=location)
+        if location is not None:
+            raise IntegrationUnavailable(
+                "The inventory selector cannot scope availability by location."
+            )
+        return call(item(item_id).ref)
     if fakes_allowed():
         return FAKE_STOCK.get(item_id, Decimal(0))
     require_inventory()
@@ -32,14 +37,15 @@ def get_available(*, item_id, location=None):
 def reserve(*, item_id, qty_base, ref_type, ref_id, ref_line_id, user):
     call = real("inventory", "reserve")
     if call is not None:
-        return call(
-            item_id=item_id,
-            qty_base=qty_base,
-            ref_type=ref_type,
-            ref_id=ref_id,
-            ref_line_id=ref_line_id,
+        result = call(
+            item_ref=item(item_id).ref,
+            qty=qty_base,
+            source_type=ref_type,
+            source_ref=str(ref_id),
+            source_line_ref=str(ref_line_id),
             user=user,
         )
+        return {"ref": result.reservation_ref, "item_id": item_id, "qty_base": result.reserved_qty}
     if fakes_allowed():
         available = FAKE_STOCK.get(item_id, Decimal(0))
         taken = min(available, qty_base)
@@ -51,9 +57,16 @@ def reserve(*, item_id, qty_base, ref_type, ref_id, ref_line_id, user):
 def release_reservations(*, work_order_id, reservation_refs, user):
     if not reservation_refs:
         return {"released": []}
-    call = real("inventory", "release_reservations")
+    call = real("inventory", "release")
     if call is not None:
-        return call(work_order_id=work_order_id, reservation_refs=reservation_refs, user=user)
+        for entry in reservation_refs:
+            call(
+                reservation_ref=entry["ref"],
+                qty=Decimal(str(entry["qty_base"])),
+                reason=f"Unused reservation released for work order {work_order_id}",
+                user=user,
+            )
+        return {"released": list(reservation_refs)}
     if fakes_allowed():
         for entry in reservation_refs:
             item_id, qty_base = entry["item_id"], Decimal(str(entry["qty_base"]))
@@ -65,13 +78,16 @@ def release_reservations(*, work_order_id, reservation_refs, user):
 def issue_material(*, item_id, qty_base, from_location, reservation_ref, user):
     call = real("inventory", "issue_material")
     if call is not None:
-        return call(
-            item_id=item_id,
-            qty_base=qty_base,
-            from_location=from_location,
+        if reservation_ref is None:
+            raise IntegrationUnavailable(
+                "Unreserved material issue needs an inventory service contract."
+            )
+        result = call(
             reservation_ref=reservation_ref,
+            qty=qty_base,
             user=user,
         )
+        return {"ref": result.movement_ref}
     if fakes_allowed():
         return {"ref": next_ref("ISS")}
     require_inventory()
@@ -104,16 +120,18 @@ def record_scrap(*, item_id, qty_base, from_location, user, reason):
     require_inventory()
 
 
-def receive_finished_goods(*, item_id, qty_base, location, batch_number, user):
+def receive_finished_goods(*, item_id, qty_base, location, batch_number, user, production_ref=None):
     call = real("inventory", "receive_finished_goods")
     if call is not None:
-        return call(
-            item_id=item_id,
-            qty_base=qty_base,
-            location=location,
-            batch_number=batch_number,
+        result = call(
+            item_ref=item(item_id).ref,
+            qty=qty_base,
+            production_ref=production_ref or batch_number,
+            batch=batch_number,
             user=user,
         )
+        return {"ref": result.movement_ref, "batch_number": batch_number}
     if fakes_allowed():
+        FAKE_STOCK[item_id] = FAKE_STOCK.get(item_id, Decimal(0)) + qty_base
         return {"ref": next_ref("FG"), "batch_number": batch_number}
     require_inventory()

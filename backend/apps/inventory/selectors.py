@@ -7,6 +7,7 @@ from apps.core.exceptions import DomainError
 
 # STUB: every known item has this much free stock, in its base unit.
 STUB_AVAILABLE = Decimal("1000")
+IS_STUB = True
 
 
 def get_item(item_ref: str):

@@ -153,9 +153,19 @@ def release_unused_reservations(mr, *, user):
     for line in row.lines.select_for_update().order_by("pk"):
         unused = line.reserved_base - line.issued_base
         if unused > 0 and line.reservation_refs:
-            refs.extend(line.reservation_refs)
+            prior_issued = line.issued_base
+            retained = []
+            for entry in line.reservation_refs:
+                reserved = Decimal(str(entry["qty_base"]))
+                issued = Decimal(str(entry.get("issued_base", min(prior_issued, reserved))))
+                prior_issued = max(prior_issued - issued, Decimal(0))
+                free = reserved - issued
+                if free > 0:
+                    refs.append({**entry, "qty_base": str(free)})
+                if issued > 0:
+                    retained.append({**entry, "qty_base": str(issued), "issued_base": str(issued)})
             line.reserved_base -= unused
-            line.reservation_refs = []
+            line.reservation_refs = retained
             save(line, user)
     if refs:
         inventory.release_reservations(
@@ -198,13 +208,36 @@ def issue_material(mr_line, qty, *, location=None, reason="", user, version=None
                 code="over_issue_tolerance",
                 details={"ceiling_base": str(ceiling)},
             )
-    inventory.issue_material(
-        item_id=line.item_id,
-        qty_base=quantity,
-        from_location=location,
-        reservation_ref=(line.reservation_refs[0]["ref"] if line.reservation_refs else None),
-        user=user,
-    )
+    remaining_qty = quantity
+    prior_issued = line.issued_base
+    references = []
+    for reference in line.reservation_refs:
+        entry = dict(reference)
+        reserved = Decimal(str(entry["qty_base"]))
+        issued = Decimal(str(entry.get("issued_base", min(prior_issued, reserved))))
+        prior_issued = max(prior_issued - issued, Decimal(0))
+        take = min(max(reserved - issued, Decimal(0)), remaining_qty)
+        if take > 0:
+            inventory.issue_material(
+                item_id=line.item_id,
+                qty_base=take,
+                from_location=location,
+                reservation_ref=entry["ref"],
+                user=user,
+            )
+            remaining_qty -= take
+        entry["issued_base"] = str(issued + take)
+        references.append(entry)
+    if remaining_qty > 0:
+        # Explicit over-issue path: the real owner must provide an unreserved issue contract.
+        inventory.issue_material(
+            item_id=line.item_id,
+            qty_base=remaining_qty,
+            from_location=location,
+            reservation_ref=None,
+            user=user,
+        )
+    line.reservation_refs = references
     line.issued_base += quantity
     line.status = line_status(line)
     save(line, user)

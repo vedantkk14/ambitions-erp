@@ -187,12 +187,23 @@ def correct_output(output, *, reason, user, version=None):
         raise DomainError(
             "Good output already sent to final QC; cannot correct.", code="qc_in_progress"
         )
+    next_sequence = wo.operations.filter(sequence__gt=sequence).order_by("sequence").first()
+    if next_sequence and row.good_base > 0:
+        current_good, _ = _cumulative(wo, sequence)
+        _, downstream_total = _cumulative(wo, next_sequence.sequence)
+        if downstream_total > current_good - row.good_base:
+            raise DomainError(
+                "Downstream output already used this good quantity; correct that output first.",
+                code="downstream_output_exists",
+            )
     correction = ProductionOutput(
         job_card=row.job_card,
         shift=row.shift,
         good_base=-row.good_base,
         rejected_base=-row.rejected_base,
         scrap_base=-row.scrap_base,
+        rejected_reason=row.rejected_reason,
+        scrap_reason=row.scrap_reason,
         note=reason,
         is_correction=True,
         corrects=row,

@@ -40,9 +40,12 @@ def create_purchase_requisition(
             user=user,
         )
     if fakes_allowed():
-        ref = next_ref("PR")
-        FAKE_OPEN_REQUISITIONS[(ref_type, ref_id, ref_line_id)] = {"ref": ref, "qty_base": qty_base}
-        return {"ref": ref, "qty_base": qty_base}
+        key = (ref_type, ref_id, ref_line_id)
+        existing = FAKE_OPEN_REQUISITIONS.get(key)
+        ref = existing["ref"] if existing else next_ref("PR")
+        total = (existing["qty_base"] if existing else 0) + qty_base
+        FAKE_OPEN_REQUISITIONS[key] = {"ref": ref, "qty_base": total}
+        return {"ref": ref, "qty_base": total}
     require_purchase()
 
 
