@@ -6,7 +6,7 @@ const today = todayDubai();
 const d = (days: number) => addDays(today, days);
 
 /* ---------- Users / roles ---------- */
-const ALL: Permission[] = ["supplier.edit", "supplier.status", "supplier.bank", "price.view", "mapping.edit", "inventory.value", "inventory.import", "production.machines", "production.cost"];
+const ALL: Permission[] = ["supplier.edit", "supplier.status", "supplier.bank", "price.view", "mapping.edit", "inventory.value", "inventory.import", "inventory.lock", "production.machines", "production.cost"];
 export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   admin: ALL,
   proc_manager: ALL,

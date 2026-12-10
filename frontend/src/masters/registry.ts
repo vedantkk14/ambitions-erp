@@ -1,11 +1,11 @@
 import {
-  Tags, Layers, Thermometer, Ruler, ListChecks, BriefcaseBusiness, ListTodo, Wrench, Globe, Map as MapIcon, Banknote, MapPin,
+  Tags, Layers, Thermometer, Ruler, ListChecks, BriefcaseBusiness, ListTodo, Wrench, Globe, Map as MapIcon, Banknote, MapPin, Megaphone,
   type LucideIcon,
 } from "lucide-react";
 
 export type MasterKey =
   | "item-types" | "material-types" | "storage-conditions" | "uoms"
-  | "enquiry-statuses" | "enquiry-sectors" | "scopes-of-work" | "job-types"
+  | "enquiry-statuses" | "enquiry-sources" | "enquiry-sectors" | "scopes-of-work" | "job-types"
   | "countries" | "states" | "currencies" | "locations";
 export type MasterModule = "catalog" | "sales" | "core";
 
@@ -149,6 +149,11 @@ export const masterRegistry: Record<MasterKey, MasterConfig> = {
       { field: "color", label: "Colour", render: "color" },
       { field: "stage", label: "Stage", render: "option" },
     ],
+  },
+  "enquiry-sources": {
+    key: "enquiry-sources", module: "sales", label: "Enquiry Sources", singular: "enquiry source", icon: Megaphone,
+    section: "CRM & Sales Masters", description: "Where client enquiries come from: website, referral, walk-in and so on.",
+    extraFields: [], extraColumns: [],
   },
   "enquiry-sectors": {
     key: "enquiry-sectors", module: "sales", label: "Enquiry Sectors", singular: "sector", icon: BriefcaseBusiness,

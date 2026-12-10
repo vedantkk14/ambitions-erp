@@ -4,6 +4,10 @@ import type { QuotationAction, QuotationStatus } from "../types/quotation";
 
 export type Role = "sales_executive" | "sales_manager" | "finance_manager" | "director";
 export type Permission =
+  | "sales.enquiry.view"
+  | "sales.enquiry.add"
+  | "sales.enquiry.change"
+  | "sales.enquiry.delete"
   | "quotation.create"
   | "quotation.edit"
   | "quotation.send"

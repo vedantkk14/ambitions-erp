@@ -3,6 +3,7 @@
 from .base import *  # noqa: F403
 
 DEBUG = False
+PRODUCTION_USE_INTEGRATION_FAKES = True
 PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.MD5PasswordHasher",
     "django.contrib.auth.hashers.Argon2PasswordHasher",

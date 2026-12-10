@@ -40,20 +40,18 @@ export async function parseSpreadsheet(file: File): Promise<ParsedFile | { error
 export async function downloadTemplate() {
   const XLSX = await import("xlsx");
   const ws = XLSX.utils.aoa_to_sheet([
-    ["SKU", "Material", "Type", "Spec", "Location", "Qty", "UOM", "Unit cost", "Reorder level"],
-    ["RM-GIW-250", "GI wire 2.50 mm", "RM", "Zn 60 g/m², 500 kg coil", "WH-A", 14450, "kg", 3.42, 15000],
-    ["FG-CL-50-18", "Chain link roll 50×50 mm, 1.8 m × 25 m", "FG", "GI 2.5 mm wire", "WH-B", 400, "roll", 185, 150],
+    ["SKU", "Location", "Batch", "Qty", "UOM", "Unit cost"],
+    ["RM-GIW-250", "WH-A", "H2400A", 10115, "kg", 3.42],
+    ["FG-CL-50-18", "WH-B", "", 400, "roll", 185],
   ]);
   const notes = XLSX.utils.aoa_to_sheet([
     ["Field", "Required", "Allowed values"],
-    ["SKU", "Yes", "Matched case-insensitively against existing items"],
-    ["Material", "Yes", "Item name"],
-    ["Qty", "Yes", "Number ≥ 0 — the stock at this location"],
-    ["UOM", "Yes", "kg, MT, pcs, roll, coil, bundle, m, sqm, set, L"],
-    ["Location", "Yes", "WH-A, WH-B, YARD, STORE"],
-    ["Type", "No", "RM, FG, Consumable, Spare"],
-    ["Unit cost", "No", "AED per UOM"],
-    ["Reorder level", "No", "Number; leave blank to skip low-stock alerts"],
+    ["SKU", "Yes", "An existing item, matched case-insensitively"],
+    ["Location", "Yes", "WH-A, WH-B, YARD, STORE, QC"],
+    ["Batch", "For batch-tracked items", "Batch or heat number"],
+    ["Qty", "Yes", "Number ≥ 0 — the counted stock for this item, location and batch"],
+    ["UOM", "Yes", "The item's base unit: kg, MT, pcs, roll, coil, bundle, m, sqm, set, L"],
+    ["Unit cost", "No", "AED per UOM; defaults to the average cost"],
   ]);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Inventory");

@@ -19,11 +19,15 @@ export function advanceRequired(
   return order.advanceType === "percent" ? Math.round((grandTotal * value) / 100) : toMinor(value);
 }
 
-/** Credit check in AED: outstanding + this order over the limit, or any overdue invoices. */
+/**
+ * Credit check in AED: outstanding + this order over the limit, or any overdue invoices.
+ * A limit of 0 means no credit account has been set up yet (e.g. a customer just created
+ * from a client enquiry), so there is no limit to breach and no hold on that account.
+ */
 export function creditCheck(customer: Pick<OrderCustomer, "creditLimit" | "outstanding" | "overdue">, orderTotal: number, rate: number) {
   const exposure = customer.outstanding + toAedMinor(orderTotal, rate);
   const reasons: string[] = [];
-  if (exposure > customer.creditLimit) reasons.push("Outstanding balance plus this order is over the credit limit.");
+  if (customer.creditLimit > 0 && exposure > customer.creditLimit) reasons.push("Outstanding balance plus this order is over the credit limit.");
   if (customer.overdue > 0) reasons.push("The customer has overdue invoices.");
   return { hold: reasons.length > 0, reasons, exposure, available: customer.creditLimit - customer.outstanding };
 }

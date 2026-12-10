@@ -65,6 +65,8 @@ function useInvalidate() {
   return () => {
     void client.invalidateQueries({ queryKey: salesOrderKeys.all });
     void client.invalidateQueries({ queryKey: ["quotations"] });
+    void client.invalidateQueries({ queryKey: ["inventory"] });
+    void client.invalidateQueries({ queryKey: ["dispatches"] });
   };
 }
 export function useSaveSalesOrder() {

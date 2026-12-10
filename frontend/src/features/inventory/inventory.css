@@ -24,6 +24,25 @@
 .inv-sheet-table .is-total th, .inv-sheet-table .is-total td { font-weight: 600; border-block-end: 0; }
 .inv-sheet .proc-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
+/* Stock card and ledger */
+.inv-stockcard { margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.inv-stockcard li { display: flex; justify-content: space-between; gap: 12px; padding-block: 10px; border-block-end: 1px solid hsl(var(--border)); }
+.inv-dates { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.inv-dates label { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: hsl(var(--muted-foreground)); }
+
+/* Material requests, shortages and lock actions */
+.inv-mr { display: flex; flex-direction: column; gap: 8px; }
+.inv-short { border-block-start: 1px solid hsl(var(--border)); padding-inline: 20px; }
+.inv-short summary { display: flex; align-items: center; gap: 12px; min-height: 56px; padding-block: 10px; cursor: pointer; list-style: none; }
+.inv-short summary::-webkit-details-marker { display: none; }
+.inv-short summary svg { transition: transform .15s; }
+.inv-short[open] summary svg { transform: rotate(180deg); }
+.inv-short ul { padding-inline-start: 26px; }
+@media (max-width: 767px) {
+  .inv-sticky-action { position: sticky; bottom: 0; padding-block: 12px calc(4px + env(safe-area-inset-bottom)); background: hsl(var(--card)); }
+  .proc-page .proc-bulkbar { position: sticky; bottom: 8px; z-index: 20; }
+}
+
 /* Import wizard */
 .inv-wizard { display: flex; flex-direction: column; gap: 20px; }
 .inv-stepper { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; counter-reset: step; }

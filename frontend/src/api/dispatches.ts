@@ -15,7 +15,7 @@ import type { SessionUser } from "../lib/permissions";
 import { addDays, dubaiToday, quantity } from "../lib/formatters";
 import { dispatchBlockReason, statusAfterDispatch } from "../lib/salesOrderRules";
 import { ApiError, orderStore } from "./salesOrders";
-import { availableNow, isStocked, issueStock } from "./inventoryMock";
+import { availableNow, isStocked, issueStocks } from "./inventoryMock";
 
 // In-memory mock of /api/logistics/dispatches/. Replace with Django REST calls; keep the shapes.
 
@@ -261,9 +261,12 @@ export async function dispatchAction(id: string, input: DispatchAction & { versi
           changes.push({ soLineId: line.soLineId, description: line.description, uom: line.uom, qty: line.qty, before: line.qty, now: plan.max });
       }
       if (changes.length) throw new ApiError(409, "Not enough balance or stock left to load this dispatch.", "availability_changed", changes);
+      const stockLines = ds.lines.filter((line) => line.itemId && order.lines.find((soLine) => soLine.id === line.soLineId)?.fulfilment === "stock")
+        .map((line) => ({ lineId: line.soLineId, itemId: line.itemId!, qty: line.qty }));
+      if (!issueStocks(order.id, stockLines, user, ds.dispatchNo))
+        throw new ApiError(409, "Stock changed before loading. Refresh the dispatch plan.", "availability_changed");
       for (const line of ds.lines) {
         const soLine = order.lines.find((l) => l.id === line.soLineId)!;
-        if (soLine.fulfilment === "stock" && line.itemId) issueStock(order.id, soLine.id, line.itemId, line.qty);
         soLine.dispatched = round3(soLine.dispatched + line.qty);
         soLine.reserved = Math.max(soLine.reserved, soLine.dispatched);
       }

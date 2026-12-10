@@ -15,22 +15,15 @@ import { ReviewStep } from "./ReviewStep";
 import { ResultStep } from "./ResultStep";
 import { RecentImports } from "./RecentImports";
 import { t, type I18nKey } from "../../i18n";
-import type { ColumnMapping, ImportMode, ImportRecord } from "../../types";
+import type { ColumnMapping, ImportRecord } from "../../types";
 
 const STEPS: I18nKey[] = ["imp.step.upload", "imp.step.map", "imp.step.review", "imp.step.result"];
-const MODES: { value: ImportMode; title: I18nKey; body: I18nKey }[] = [
-  { value: "upsert", title: "imp.mode.upsert", body: "imp.mode.upsertBody" },
-  { value: "qty_only", title: "imp.mode.qtyOnly", body: "imp.mode.qtyOnlyBody" },
-  { value: "add_only", title: "imp.mode.addOnly", body: "imp.mode.addOnlyBody" },
-];
-
 export function ImportInventory() {
   const { can, isPending } = useMe();
   const [step, setStep] = useState(1);
   const [parsed, setParsed] = useState<ParsedFile | null>(null);
   const [parseError, setParseError] = useState<ParseError | null>(null);
   const [parsing, setParsing] = useState(false);
-  const [mode, setMode] = useState<ImportMode>("upsert");
   const [mapping, setMapping] = useState<ColumnMapping | null>(null);
   const [duplicateOf, setDuplicateOf] = useState<ImportRecord | null>(null);
   const [duplicateOk, setDuplicateOk] = useState(false);
@@ -99,17 +92,6 @@ export function ImportInventory() {
               </Banner>
             )}
 
-            <fieldset className="inv-modes">
-              <legend className="proc-subhead">{t("imp.mode")}</legend>
-              {MODES.map((m) => (
-                <label key={m.value} className={cn("inv-mode", mode === m.value && "is-active")}>
-                  <input type="radio" name="mode" value={m.value} checked={mode === m.value} onChange={() => setMode(m.value)} className="sr-only" />
-                  <span className="inv-mode-dot" aria-hidden="true">{mode === m.value && <Check size={11} />}</span>
-                  <span><span className="block font-medium">{t(m.title)}</span><span className="block text-xs text-muted-foreground">{t(m.body)}</span></span>
-                </label>
-              ))}
-            </fieldset>
-
             <StepActions>
               {parsed && <Button variant="ghost" onClick={() => setConfirmCancel(true)}><X size={14} />{t("imp.cancel")}</Button>}
               <Button disabled={!parsed || (!!duplicateOf && !duplicateOk)} onClick={() => setStep(2)}>{t("imp.next")}</Button>
@@ -132,7 +114,6 @@ export function ImportInventory() {
           <ReviewStep
             parsed={parsed}
             mapping={mapping}
-            mode={mode}
             onBack={() => setStep(2)}
             onCancel={() => setConfirmCancel(true)}
             onStart={() => { setImportFailed(false); setStep(4); }}

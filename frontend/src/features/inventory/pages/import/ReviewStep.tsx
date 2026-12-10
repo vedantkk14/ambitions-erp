@@ -14,7 +14,7 @@ import { errorRowsCsv, downloadText, type ParsedFile } from "./parse";
 import { fieldLabel } from "./MapStep";
 import { StepActions } from "./ImportInventory";
 import { t, type I18nKey } from "../../i18n";
-import type { ColumnMapping, ImportCommitRow, ImportMode, ImportRecord, ReviewRow, RowIssue } from "../../types";
+import type { ColumnMapping, ImportCommitRow, ImportRecord, ReviewRow, RowIssue } from "../../types";
 
 type Filter = "all" | "new" | "update" | "errors" | "warnings";
 const SHOW_MAX = 200;
@@ -22,10 +22,9 @@ const SHOW_MAX = 200;
 export const describeIssue = (i: RowIssue) =>
   t(`imp.issue.${i.code}` as I18nKey, { field: i.field ? fieldLabel(i.field) : "", value: i.value ?? "" });
 
-export function ReviewStep({ parsed, mapping, mode, onBack, onCancel, onStart, onDone, onError }: {
+export function ReviewStep({ parsed, mapping, onBack, onCancel, onStart, onDone, onError }: {
   parsed: ParsedFile;
   mapping: ColumnMapping;
-  mode: ImportMode;
   onBack: () => void;
   onCancel: () => void;
   onStart: () => void;
@@ -40,7 +39,7 @@ export function ReviewStep({ parsed, mapping, mode, onBack, onCancel, onStart, o
   const locked = useRef(false);
 
   const existing = useMemo(() => new Map<string, ExistingItem>((lookup.data ?? []).map((i) => [i.sku.toLowerCase(), i])), [lookup.data]);
-  const review = useMemo(() => (lookup.data ? buildReview(parsed.rows, mapping, mode, existing) : []), [lookup.data, parsed.rows, mapping, mode, existing]);
+  const review = useMemo(() => (lookup.data ? buildReview(parsed.rows, mapping, existing) : []), [lookup.data, parsed.rows, mapping, existing]);
   const summary = reviewSummary(review);
   const valid = review.filter((r) => r.kind !== "error");
   const impact = valueImpactFils(review, existing);
@@ -68,10 +67,9 @@ export function ReviewStep({ parsed, mapping, mode, onBack, onCancel, onStart, o
     const errorCsv = summary.errors ? errorRowsCsv(parsed.headers, parsed.rows, review, describeIssue) : undefined;
     try {
       const record = await commit.mutateAsync({
-        fileName: parsed.file.name, size: parsed.file.size, mode, failed: summary.errors, originalUrl: parsed.url, errorCsv,
+        fileName: parsed.file.name, size: parsed.file.size, failed: summary.errors, originalUrl: parsed.url, errorCsv,
         rows: valid.map<ImportCommitRow>((r) => ({
-          sku: r.sku, name: r.name, qty: r.qty ?? 0, uom: r.uom as ImportCommitRow["uom"], location: r.location as ImportCommitRow["location"],
-          type: r.type, spec: r.spec, unitCostFils: r.unitCostFils, reorderLevel: r.reorderLevel,
+          sku: r.sku, qty: r.qty ?? 0, location: r.location as ImportCommitRow["location"], batch: r.batch, unitCostFils: r.unitCostFils,
         })),
       });
       onDone(record);
@@ -105,6 +103,7 @@ export function ReviewStep({ parsed, mapping, mode, onBack, onCancel, onStart, o
                 <th scope="col">{t("imp.field.name")}</th>
                 <th scope="col" className="text-end">{t("imp.field.qty")}</th>
                 <th scope="col">{t("imp.field.location")}</th>
+                <th scope="col">{t("imp.field.batch")}</th>
                 <th scope="col">{t("imp.review.notes")}</th>
               </tr>
             </thead>
@@ -121,6 +120,7 @@ export function ReviewStep({ parsed, mapping, mode, onBack, onCancel, onStart, o
                     ) : r.qty !== null ? formatStockQty(r.qty, r.uom) : "—"}
                   </td>
                   <td>{r.location || "—"}</td>
+                  <td>{r.batch || "—"}</td>
                   <td className="!h-auto py-2">
                     <ul className="space-y-0.5">
                       {r.errors.map((e, i) => <li key={`e${i}`} className="proc-error">{describeIssue(e)}</li>)}

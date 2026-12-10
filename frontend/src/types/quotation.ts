@@ -50,7 +50,7 @@ export const contactSchema = z.object({
 export const customerSchema = z.object({
   id: z.string(),
   name: z.string(),
-  country: z.enum(["UAE", "KSA", "Oman"]),
+  country: z.string(),
   city: z.string(),
   trn: z.string().nullable(),
   paymentTerms: z.string(),
@@ -65,6 +65,9 @@ export const catalogItemSchema = z.object({
   name: z.string(),
   specification: z.string(),
   uom: z.string(),
+  isStocked: z.boolean().optional(),
+  baseUom: z.string().optional(),
+  salesToBaseFactor: z.number().nullable().optional(),
   /** Master-data ids (see src/masters/adapters.ts). */
   itemTypeId: z.number().nullish(),
   materialTypeId: z.number().nullish(),
@@ -120,6 +123,7 @@ export const quotationFieldsSchema = z.object({
   projectName: z.string().trim(),
   siteLocation: z.string().trim(),
   enquiryRef: z.string().trim(),
+  enquiryId: z.number().nullish(),
   sectorId: z.number().nullish(),
   jobTypeId: z.number().nullish(),
   scopeOfWorkId: z.number().nullish(),

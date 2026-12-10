@@ -212,7 +212,7 @@ function QuotationDetail({
                 <div><dt>Site location</dt><dd>{quote.siteLocation || "—"}</dd></div>
                 <GeographyRows value={quote} />
                 <ClassificationRows value={quote} />
-                <div><dt>Enquiry ref.</dt><dd>{quote.enquiryRef || "—"}</dd></div>
+                <div><dt>Enquiry</dt><dd>{quote.enquiryId ? <a className="underline" href={`#crm/client-enquiries/${quote.enquiryId}/edit`}>{quote.enquiryRef}</a> : quote.enquiryRef || "—"}</dd></div>
                 <div><dt>Salesperson</dt><dd>{quote.salespersonName}</dd></div>
               </dl>
               <dl className="details-list">

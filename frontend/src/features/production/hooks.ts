@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "../procurement/hooks/use-route";
 import { nowMs, parseFilters, productionApi } from "./api";
+import { useMockProduction } from "./api/engineering";
+import { realMachine, realMachines } from "./api/machines";
 import type { ProdFilters } from "./types";
 
 /** Live widgets refresh every minute; TanStack pauses the interval while the tab is hidden. */
@@ -31,9 +33,9 @@ export const useLosses = (f: ProdFilters) => useQuery({ queryKey: prodKey("losse
 export const useAttention = (f: ProdFilters, enabled = true) =>
   useQuery({ queryKey: prodKey("attention", f.line, f.family, f.shift), queryFn: () => productionApi.attention(f), enabled, ...LIVE });
 export const useMachines = (f: ProdFilters, enabled = true) =>
-  useQuery({ queryKey: prodKey("machines", f.line, f.family), queryFn: () => productionApi.machines(f), enabled, ...LIVE });
+  useQuery({ queryKey: prodKey("machines", f.line, f.family), queryFn: () => useMockProduction ? productionApi.machines(f) : realMachines(f), enabled, ...LIVE });
 export const useMachine = (id: string | null) =>
-  useQuery({ queryKey: prodKey("machine", id), queryFn: () => productionApi.machine(id!), enabled: !!id, ...LIVE, placeholderData: undefined });
+  useQuery({ queryKey: prodKey("machine", id), queryFn: () => useMockProduction ? productionApi.machine(id!) : realMachine(id!), enabled: !!id, ...LIVE, placeholderData: undefined });
 export const useWorkOrders = (f: ProdFilters, tab: string, enabled = true) =>
   useQuery({ queryKey: prodKey("wos", f.line, f.family, tab), queryFn: () => productionApi.workOrders({ ...f, tab }), enabled, ...LIVE });
 export const useWorkOrder = (id: string | null) =>

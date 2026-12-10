@@ -79,6 +79,13 @@ class QuotationApiTests(TestCase):
         self.assertEqual(self.client.get(URL, {"q": "naboodah"}).json()["count"], 2)
         self.assertEqual(self.client.get(f"{URL}summary/").json()["openValue"], 88200)
 
+    def test_lookups_expose_catalog_stockability_and_base_unit_conversion(self):
+        items = {item["id"]: item for item in self.client.get(f"{URL}lookups/").json()["items"]}
+        self.assertTrue(items["i-clf24"]["isStocked"])
+        self.assertEqual(items["i-clf24"]["salesToBaseFactor"], 1)
+        self.assertEqual(items["i-clf24"]["baseUom"], items["i-clf24"]["uom"])
+        self.assertFalse(items["i-ins-clf"]["isStocked"])
+
     def test_big_discount_needs_approval_by_someone_else(self):
         quote = self.create(discount=20, submit=True)
         self.assertEqual(quote["status"], "pending_approval")

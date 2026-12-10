@@ -17,11 +17,13 @@ import { TooltipProvider } from "./components/ui/tooltip";
 import { findNavigationPage } from "./components/layout/navigation";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { MasterLookupPage } from "./pages/MasterLookupPage";
+import { EnquiriesModule } from "./pages/enquiries/EnquiriesModule";
+import { EnquiryDashboardPage } from "./pages/enquiries/EnquiryDashboardPage";
 import { ItemsPage } from "./pages/ItemsPage";
 import { masterRegistry, isMasterKey, type MasterKey } from "./masters/registry";
 import { ProcurementRouter } from "./features/procurement/ProcurementRouter";
 import { InventoryRouter } from "./features/inventory/InventoryRouter";
-import { ProductionDashboard } from "./features/production/ProductionDashboard";
+import { ProductionRouter } from "./features/production/ProductionRouter";
 import { QuotationsModule } from "./pages/quotations/QuotationsModule";
 import { SalesOrdersModule } from "./pages/salesOrders/SalesOrdersModule";
 import { Toaster } from "./components/ui/toast";
@@ -138,10 +140,14 @@ function Workspace() {
           <ModulePage key={active} module={active as Exclude<Module, "Dashboard">} onAction={setAction} />
         ) : active.startsWith("inventory/") ? (
           <InventoryRouter />
-        ) : active === "production/dashboard" ? (
-          <ProductionDashboard />
+        ) : active.startsWith("production/") ? (
+          <ProductionRouter />
         ) : active.startsWith("procurement/") ? (
           <ProcurementRouter />
+        ) : active === "crm/enquiries" ? (
+          <RequirePermission perm="sales.enquiry.view"><EnquiryDashboardPage /></RequirePermission>
+        ) : active === "crm/client-enquiries" || active.startsWith("crm/client-enquiries/") ? (
+          <RequirePermission perm="sales.enquiry.view"><EnquiriesModule /></RequirePermission>
         ) : active === "crm/quotations" || active.startsWith("crm/quotations/") ? (
           <QuotationsModule />
         ) : active === "crm/orders" || active.startsWith("crm/orders/") ? (
@@ -172,6 +178,6 @@ function Workspace() {
 }
 
 function masterPermission(key: MasterKey): string {
-  const model = { "item-types": "itemtype", "material-types": "materialtype", "storage-conditions": "storagecondition", uoms: "unitofmeasure", "enquiry-statuses": "enquirystatus", "enquiry-sectors": "enquirysector", "scopes-of-work": "scopeofwork", "job-types": "jobtype", countries: "country", states: "statecounty", currencies: "currency", locations: "location" }[key];
+  const model = { "item-types": "itemtype", "material-types": "materialtype", "storage-conditions": "storagecondition", uoms: "unitofmeasure", "enquiry-statuses": "enquirystatus", "enquiry-sources": "enquirysource", "enquiry-sectors": "enquirysector", "scopes-of-work": "scopeofwork", "job-types": "jobtype", countries: "country", states: "statecounty", currencies: "currency", locations: "location" }[key];
   return `${masterRegistry[key].module}.${model}.view`;
 }

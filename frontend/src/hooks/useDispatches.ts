@@ -22,6 +22,7 @@ function useInvalidate() {
   return () => {
     void client.invalidateQueries({ queryKey: dispatchKeys.all });
     void client.invalidateQueries({ queryKey: ["sales-orders"] });
+    void client.invalidateQueries({ queryKey: ["inventory"] });
   };
 }
 export function useCreateDispatch() {

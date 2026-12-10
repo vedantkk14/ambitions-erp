@@ -39,7 +39,7 @@ export type Role = z.infer<typeof roleSchema>;
 export const permissionSchema = z.enum([
   "supplier.edit", "supplier.status", "supplier.bank", "price.view", "mapping.edit",
   // Inventory: stock value columns/KPIs, and the Import Inventory page.
-  "inventory.value", "inventory.import",
+  "inventory.value", "inventory.import", "inventory.lock",
   // Production dashboard: machine-level detail (board, timelines, WO list) and cost/value fields.
   "production.machines", "production.cost",
 ]);
