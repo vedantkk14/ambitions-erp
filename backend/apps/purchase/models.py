@@ -495,6 +495,8 @@ class PurchaseOrderLine(BaseModel):
     # Stock units. `qty_received` is written by receiving only.
     qty_received = models.DecimalField(max_digits=18, decimal_places=3, default=0)
     closed_qty = models.DecimalField(max_digits=18, decimal_places=3, default=0)
+    # Taken into usable stock by a GRN.
+    qty_accepted = models.DecimalField(max_digits=18, decimal_places=3, default=0)
     # Received but failed inspection, so still owed by the supplier.
     qty_rejected = models.DecimalField(max_digits=18, decimal_places=3, default=0)
     # Stock units already counted as ordered on the requisition line.
@@ -761,6 +763,7 @@ class PurchaseReturn(BaseModel):
 
     class Status(models.TextChoices):
         DRAFT = "DRAFT", "Draft"
+        POSTED = "POSTED", "Posted"
 
     number = models.CharField(max_length=30, unique=True)
     supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name="+")
@@ -773,9 +776,63 @@ class PurchaseReturn(BaseModel):
     stock_qty = models.DecimalField(max_digits=18, decimal_places=3)
     reason = models.CharField(max_length=255)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
+    posted_at = models.DateTimeField(null=True, blank=True)
+    posted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
 
     class Meta:
         ordering = ["-id"]
 
     def __str__(self):
         return self.number
+
+
+class GoodsReceiptNote(BaseModel):
+    """Accepted goods moving from QC hold into a store. Read-only once posted."""
+
+    class Status(models.TextChoices):
+        DRAFT = "DRAFT", "Draft"
+        POSTED = "POSTED", "Posted"
+
+    class InvoiceMatch(models.TextChoices):
+        PENDING = "PENDING", "Pending"
+
+    number = models.CharField(max_length=30, unique=True)
+    inspection = models.OneToOneField(Inspection, on_delete=models.PROTECT, related_name="grn")
+    location = models.ForeignKey(Location, on_delete=models.PROTECT, related_name="+")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
+    posted_at = models.DateTimeField(null=True, blank=True)
+    posted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    # For the three-way match with the supplier's invoice, later.
+    invoice_match_status = models.CharField(
+        max_length=10, choices=InvoiceMatch.choices, default=InvoiceMatch.PENDING
+    )
+    # What posting locked: [{mr, line, sku, qty, uom, reservation, mr_status}].
+    locks = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        ordering = ["-id"]
+
+    def __str__(self):
+        return self.number
+
+
+class GRNLine(BaseModel):
+    grn = models.ForeignKey(GoodsReceiptNote, on_delete=models.PROTECT, related_name="lines")
+    inspection_line = models.ForeignKey(
+        InspectionLine, on_delete=models.PROTECT, related_name="grn_lines"
+    )
+    item = models.ForeignKey(Item, on_delete=models.PROTECT, related_name="+")
+    # Base unit, and AED fils per base unit.
+    qty = models.DecimalField(max_digits=18, decimal_places=3)
+    batch = models.CharField(max_length=60, blank=True)
+    unit_cost = models.BigIntegerField(default=0)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"{self.grn_id}/{self.pk}"

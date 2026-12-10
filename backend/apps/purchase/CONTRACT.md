@@ -127,7 +127,7 @@ short-close/ revisions/ pdf/`, and `rfqs/{number}/po-preview/`, `rfqs/{number}/c
 
 ## Still to come
 
-GRN, which releases accepted goods from QC hold, and posting purchase returns.
+Three-way match with supplier invoices (`GoodsReceiptNote.invoice_match_status` stays `PENDING`).
 Minimum order quantities are stored on `ItemSupplier` but not yet used to round suggestions.
 
 ## Material receipts
@@ -184,3 +184,27 @@ raise `qty_accepted`, so GRN must track how much of each line it has already tak
 `/api/v1/purchase/inspections/` (GET queue, POST start), `counts/`, `{number}/` (GET, PUT),
 `{number}/complete/`, `{number}/resolve-hold/`; parameters under
 `/api/v1/purchase/masters/inspection-parameters/`.
+
+## Goods receipt notes and returns
+
+One GRN per completed inspection, once nothing is left on hold.
+
+### Writes (`apps.purchase.grn_services`)
+
+- `create_grn(inspection_number, location="", user=)` drafts it (or returns the existing one).
+- `post_grn(number, version=, user=)`, in one transaction:
+  1. `GRN` movements out of QC hold and into the store. The average cost moves here, not on receipt.
+  2. Order line `qty_accepted`; the order is `CLOSED` when everything is accepted and nothing is owed.
+  3. The goods are locked for the shortages behind the order's requisition line, earliest
+     `required_by` first (`inventory.services.cover_shortages_from_receipt`). The rest stays free.
+  4. Affected material requests are re-read; their status is logged for production.
+- `post_return(number, version=, user=)`: a `RETURN` movement out of QC hold.
+
+A posted GRN or return cannot change (`already_posted`). Correct with a return or an adjustment.
+
+### API
+
+`grns/` (GET, POST), `grns/counts/`, `grns/{number}/` (GET, PUT store), `grns/{number}/post/`,
+`returns/{number}/`, `returns/{number}/post/`.
+Permissions: `grn.view`, `grn.post`, `purchase_return.view`, `purchase_return.post`.
+

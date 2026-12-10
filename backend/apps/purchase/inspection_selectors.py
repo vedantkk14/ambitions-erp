@@ -139,10 +139,15 @@ def detail(inspection, user) -> dict:
 
 
 def get_inspections_ready_for_grn() -> list[dict]:
-    """Completed inspections with accepted goods, oldest first. Quantities in base units."""
+    """Completed inspections with accepted goods and no GRN posted yet, oldest first.
+
+    Held goods must be decided first. Quantities are in base units.
+    """
     found = (
         inspections()
         .filter(status=Inspection.Status.COMPLETED)
+        .exclude(grn__status="POSTED")
+        .exclude(lines__qty_hold__gt=0)
         .prefetch_related("lines__receipt_line__item__base_uom", "lines__receipt_line__po_line")
         .order_by("inspected_at", "id")
     )

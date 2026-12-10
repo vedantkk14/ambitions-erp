@@ -133,6 +133,48 @@ def find_shortage(source_id: str, source_line_id: str):
     )
 
 
+def plan_shortage_cover(shortage_ids, qty: Decimal, taken: dict | None = None) -> list[dict]:
+    """What `cover_shortages_from_receipt` would lock, without doing it.
+
+    Pass the same `taken` dict for several calls so they do not cover a shortage twice.
+    """
+    taken = {} if taken is None else taken
+    left, plan = qty, []
+    rows = (
+        Shortage.objects.filter(pk__in=list(shortage_ids), demand_dropped=False)
+        .exclude(status__in=Shortage.CLOSED)
+        .order_by("required_by", "id")
+    )
+    for shortage in rows:
+        take = min(shortage.qty - taken.get(shortage.pk, ZERO), left)
+        if take <= 0:
+            continue
+        taken[shortage.pk] = taken.get(shortage.pk, ZERO) + take
+        left -= take
+        plan.append(
+            {
+                "shortage_id": shortage.pk,
+                "source_id": shortage.source_id,
+                "source_line_id": shortage.source_line_id,
+                "qty": take,
+                "remaining": shortage.qty - taken[shortage.pk],
+            }
+        )
+    return plan
+
+
+def get_material_request(number: str):
+    """The request as `MaterialRequestData`, or `None`.
+
+    TEMP: reads the stand-in model; point this at Production's request at integration.
+    """
+    from .temp_mr.data import to_data
+    from .temp_mr.models import TempMaterialRequest
+
+    found = TempMaterialRequest.objects.filter(number=number).first()
+    return to_data(found) if found else None
+
+
 def get_available(item_ref: str) -> Decimal:
     """Free (usable, unreserved) stock in the item's base unit."""
     return get_stock_summary(item_ref)["available"]

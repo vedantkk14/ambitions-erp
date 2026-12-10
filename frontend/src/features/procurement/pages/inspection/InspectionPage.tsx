@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Warehouse } from "lucide-react";
 import { Button } from "../../../../components/ui/button";
 import { CardSkeleton, DataState } from "../../../../components/ui/async-state";
 import { isConflict } from "../../api/http";
@@ -8,6 +9,7 @@ import { DocumentsTab } from "../../components/DocumentsTab";
 import { Banner, Field } from "../../components/Field";
 import { formatDate, formatQty } from "../../lib/format";
 import { procurementPath } from "../../routes";
+import { t as grn } from "../grn/i18n";
 import { allowed } from "../po/api";
 import { usePrMutation } from "../requisitions/shared";
 import { inspectionApi, type Inspection, type InspectionLine } from "./api";
@@ -56,7 +58,12 @@ function Lines({ inspection, busy, resolve }: { inspection: Inspection; busy: bo
             </p>
           ))}
           {l.mtc_attached && <p className="text-muted-foreground">{t("qc.mtc")}</p>}
-          {l.returns.length > 0 && <p className="text-muted-foreground">{t("qc.returns", { list: l.returns.join(", ") })}</p>}
+          {l.returns.length > 0 && (
+            <p className="flex flex-wrap gap-2 text-muted-foreground">
+              {t("qc.returns")}
+              {l.returns.map((n) => <a key={n} className="order-link" href={`#${procurementPath("returns", n)}`}>{n}</a>)}
+            </p>
+          )}
           {inspection.actions.includes("resolve") && l.qty_hold > 0 && (
             <HoldCard key={`${l.id}-${inspection.version}`} line={l} busy={busy} onSave={(a, r, why) => resolve(l.id, a, r, why)} />
           )}
@@ -80,6 +87,9 @@ export function InspectionPage({ id }: { id: string }) {
     return <InspectForm key={loaded} inspection={inspection} reload={() => void query.refetch().then(() => setLoaded((n) => n + 1))} />;
   }
 
+  const grnReady = inspection.status === "COMPLETED" && allowed("grn.post")
+    && inspection.lines.every((l) => !l.qty_hold) && inspection.lines.some((l) => l.qty_accepted > 0);
+
   return (
     <DocDetail
       backHref={`#${procurementPath("inspection")}`}
@@ -94,6 +104,11 @@ export function InspectionPage({ id }: { id: string }) {
           : <Banner tone="danger">{action.error.message}</Banner>)}
         {inspection.blocked && inspection.tab !== "COMPLETED" && <Banner tone="info">{inspection.blocked}</Banner>}
       </>}
+      actions={grnReady && (
+        <Button size="sm" asChild>
+          <a href={`#${procurementPath("grn", "new")}?inspection=${inspection.number}`}><Warehouse size={13} />{grn("grn.open")}</a>
+        </Button>
+      )}
       meta={[
         { label: t("qc.receipt"), value: <a className="order-link" href={`#${procurementPath("receiving", inspection.receipt_number)}`}>{inspection.receipt_number}</a> },
         { label: t("qc.po"), value: <a className="order-link" href={`#${procurementPath("purchase-orders", inspection.po_number)}`}>{inspection.po_number}</a> },

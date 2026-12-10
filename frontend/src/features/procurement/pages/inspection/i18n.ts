@@ -17,7 +17,7 @@ const en = {
   "qc.save": "Save draft", "qc.complete": "Complete inspection",
   "qc.completeBody": "Rejected quantity creates a draft return and stays owed on the purchase order.",
   "qc.back": "Back", "qc.tab.lines": "Lines", "qc.tab.documents": "Photos", "qc.tab.activity": "Activity",
-  "qc.qtyLine": "Accepted {accepted} · Rejected {rejected} · On hold {hold}", "qc.returns": "Return drafts: {list}",
+  "qc.qtyLine": "Accepted {accepted} · Rejected {rejected} · On hold {hold}", "qc.returns": "Returns:",
   "qc.reinspect": "Re-inspect held goods", "qc.held": "{qty} {uom} on hold", "qc.acceptNow": "Accept now", "qc.rejectNow": "Reject now",
   "qc.saveDecision": "Save decision", "qc.rejectReason": "Why rejected?",
   "qc.summary": "Inspection {number}: {result}",

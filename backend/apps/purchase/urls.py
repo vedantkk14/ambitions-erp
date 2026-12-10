@@ -2,6 +2,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from . import document_views as documents
+from . import grn_views as grn
 from . import inspection_views as qc
 from . import po_views as po
 from . import receipt_views as receipts
@@ -30,6 +31,12 @@ urlpatterns = [
     path(f"{_one}lock-instead/", views.LockInsteadView.as_view(), name="requisition-lock"),
     path("low-stock/", views.LowStockView.as_view(), name="low-stock"),
     path("items/", views.ItemOptionsView.as_view(), name="items"),
+    path("grns/", grn.GrnListView.as_view(), name="grns"),
+    path("grns/counts/", grn.GrnCountsView.as_view(), name="grn-counts"),
+    path("grns/<str:number>/", grn.GrnView.as_view(), name="grn"),
+    path("grns/<str:number>/post/", grn.GrnPostView.as_view(), name="grn-post"),
+    path("returns/<str:number>/", grn.ReturnView.as_view(), name="return"),
+    path("returns/<str:number>/post/", grn.ReturnPostView.as_view(), name="return-post"),
     path("inspections/", qc.QueueView.as_view(), name="inspections"),
     path("inspections/counts/", qc.QueueCountsView.as_view(), name="inspection-counts"),
     path("inspections/<str:number>/", qc.InspectionView.as_view(), name="inspection"),

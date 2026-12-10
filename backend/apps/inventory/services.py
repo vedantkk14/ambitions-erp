@@ -131,8 +131,10 @@ def _post(data: MovementInput, batch_tracked: bool, user) -> StockMovement:
     existing = rows.first()
     avg = existing.avg_cost if existing else ZERO
     unit_cost = Decimal(data.unit_cost) if qty > 0 and data.unit_cost is not None else avg
-    # The weighted average moves on inbound stock only; a transfer just relocates it.
-    if qty > 0 and data.movement_type != StockMovement.Type.TRANSFER_IN:
+    # The weighted average moves on inbound stock only; a transfer just relocates it, and a
+    # receipt into QC hold counts when its GRN accepts it.
+    held = (StockMovement.Type.TRANSFER_IN, StockMovement.Type.RECEIPT)
+    if qty > 0 and data.movement_type not in held:
         total = total_on_hand(item.pk)
         avg = ((total * avg + qty * unit_cost) / (total + qty)).quantize(Decimal("0.000001"))
 
@@ -709,6 +711,63 @@ def cover_shortage(shortage_id, *, user=None) -> ReservationReceipt:
         shortage.qty -= take
     shortage.save(update_fields=["status", "qty", "updated_at"])
     return receipt
+
+
+@transaction.atomic
+def cover_shortages_from_receipt(shortage_ids, qty: Decimal, *, user=None) -> list[dict]:
+    """Accepted goods have arrived: lock them for the shortages they were bought for.
+
+    Earliest required first, up to `qty`. A fully covered shortage becomes RECEIVED; a partly
+    covered one keeps the rest open. What is not locked stays free stock. Returns one entry per
+    lock: `{shortage_id, source_id, source_line_id, item_ref, qty, reservation_ref, remaining}`.
+    """
+    ids = list(shortage_ids)
+    first = Shortage.objects.filter(pk__in=ids).values_list("item_id", flat=True)
+    _lock_items(sorted(set(first)))
+    left, locked = qty, []
+    rows = (
+        Shortage.objects.select_for_update(of=("self",))
+        .select_related("item")
+        .filter(pk__in=ids)
+        .exclude(status__in=Shortage.CLOSED)
+        .order_by("required_by", "id")
+    )
+    for shortage in rows:
+        if shortage.demand_dropped:  # nobody needs it any more: it stays free stock
+            shortage.status = Shortage.Status.CANCELLED
+            shortage.save(update_fields=["status", "updated_at"])
+            continue
+        take = min(shortage.qty, left, get_available(shortage.item.ref))
+        if take <= 0:
+            continue
+        receipt = reserve(
+            item_ref=shortage.item.ref,
+            qty=take,
+            source_type=shortage.source_type,
+            source_ref=shortage.source_id,
+            source_line_ref=shortage.source_line_id,
+            required_by=shortage.required_by,
+            user=user,
+        )
+        left -= take
+        remaining = shortage.qty - take
+        if remaining:
+            shortage.qty = remaining
+        else:
+            shortage.status = Shortage.Status.RECEIVED
+        shortage.save(update_fields=["status", "qty", "updated_at"])
+        locked.append(
+            {
+                "shortage_id": shortage.pk,
+                "source_id": shortage.source_id,
+                "source_line_id": shortage.source_line_id,
+                "item_ref": shortage.item.ref,
+                "qty": take,
+                "reservation_ref": receipt.reservation_ref,
+                "remaining": remaining,
+            }
+        )
+    return locked
 
 
 def set_max_level(*, item_ref: str, max_level: Decimal) -> None:
