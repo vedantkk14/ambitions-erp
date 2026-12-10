@@ -10,7 +10,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from apps.accounts.selectors import identity_name, salespeople
-from apps.catalog.selectors import list_items
+from apps.catalog.selectors import convert_quantity, list_items
 from apps.core.auth import HasPermission
 from apps.core.models import Country, Location, StateCounty
 from apps.core.selectors import currency_rates
@@ -472,6 +472,9 @@ class QuotationViewSet(viewsets.ViewSet):
                 "name": i.name,
                 "specification": i.specification,
                 "uom": i.sales_uom.symbol,
+                "isStocked": i.item_type.is_stocked,
+                "baseUom": i.base_uom.symbol,
+                "salesToBaseFactor": convert_quantity(Decimal(1), i.sales_uom, i.base_uom),
                 "itemTypeId": i.item_type_id,
                 "materialTypeId": i.material_type_id,
                 "baseUomId": i.base_uom_id,

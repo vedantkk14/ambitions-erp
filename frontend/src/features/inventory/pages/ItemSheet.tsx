@@ -12,6 +12,7 @@ import { cn } from "../../../lib/utils";
 import { exactTime, formatStockQty, movementLabel, Qty, ReorderNotSet, SignedQty, SourceDocLink, StockStatusChip } from "../components";
 import { t } from "../i18n";
 import type { InventoryItem } from "../types";
+import { SalesReservations } from "../components/SalesReservations";
 
 const TYPE_LABEL = { RM: "inv.type.RM", FG: "inv.type.FG", Consumable: "inv.type.Consumable", Spare: "inv.type.Spare" } as const;
 
@@ -42,6 +43,8 @@ export function ItemSheet({ item, onClose, canImport, showValue }: { item: Inven
             {showValue && <div><dt>{t("inv.col.value")}</dt><dd>{formatMoney(item.valueFils)}</dd></div>}
             {showValue && <div><dt>{t("inv.sheet.unitCost")}</dt><dd>{formatMoney(item.unitCostFils)} / {item.uom}</dd></div>}
           </dl>
+
+          <SalesReservations itemId={item.id} />
 
           <div className="proc-tabs !px-0" role="tablist">
             {(["stock", "locks"] as const).map((x) => (

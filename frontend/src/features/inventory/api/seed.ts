@@ -50,6 +50,19 @@ const seeds: Seed[] = [
   ["SPR-WLD-TIP", "Spot-weld electrode tip CuCrZr", "Spare", "Mesh welding machine", "pcs", 19, 50, [["STORE", 140]]],
   ["SPR-BELT-B68", "Drive belt B-68", "Spare", "Classical V-belt", "pcs", 42, null, [["STORE", 9]]],
   ["SPR-CUT-BLD", "Mesh cutter blade", "Spare", "Hardened D2 steel, for 868 line", "pcs", 260, 4, [["STORE", 0]]],
+  // Opening balances previously held in Sales' separate inventoryMock store.
+  // Exact catalog codes; similar-looking inventory products remain separate SKUs.
+  ["CLF-24", "Chain link fence 2.4 m", "FG", "", "m", 31, null, [["WH-B", 5200]]],
+  ["CLF-30", "Chain link fence 3.0 m", "FG", "", "m", 40, null, [["WH-B", 640]]],
+  ["WMP-20", "Welded mesh panel 2.0 x 2.5 m", "FG", "", "pcs", 128, null, [["WH-B", 310]]],
+  ["WMP-358", "358 security mesh panel 2.4 m", "FG", "", "pcs", 238, null, [["WH-B", 120]]],
+  ["PAL-24", "Palisade fence 2.4 m W-section", "FG", "", "m", 118, null, [["WH-B", 300]]],
+  ["GAB-211", "Gabion basket 2 x 1 x 1 m", "FG", "", "pcs", 64, null, [["WH-B", 900]]],
+  ["GAB-M", "Gabion mattress 3 x 2 x 0.3 m", "FG", "", "pcs", 98, null, [["WH-B", 60]]],
+  ["GTE-SLD8", "Cantilever sliding gate 8 m", "FG", "", "set", 12900, null, [["WH-B", 1]]],
+  ["GTE-SW4", "Double swing gate 4 m", "FG", "", "set", 4300, null, [["WH-B", 4]]],
+  ["GTX-200", "Non-woven geotextile 200 gsm", "FG", "", "sqm", 3.1, null, [["WH-B", 18000]]],
+  ["GGD-40", "HDPE biaxial geogrid 40 kN", "FG", "", "sqm", 7.9, null, [["WH-B", 2400]]],
 ];
 
 const BATCHED = /^RM-(GIW|PVC-[0-9]|COIL|ZN|PAL)/;

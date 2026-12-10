@@ -22,12 +22,17 @@ export function useRefreshInventory() {
 
 export function useCommitImport() {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: importsApi.commit, onSuccess: () => qc.invalidateQueries({ queryKey: ["inventory"] }) });
+  return useMutation({ mutationFn: importsApi.commit, onSuccess: () => {
+    void qc.invalidateQueries({ queryKey: ["inventory"] });
+    void qc.invalidateQueries({ queryKey: ["sales-orders"] });
+    void qc.invalidateQueries({ queryKey: ["dispatches"] });
+  } });
 }
 
 export const locksKey = ["inventory", "locks"] as const;
 export const useLockSummary = () => useQuery({ queryKey: ["inventory", "lock-summary"], queryFn: locksApi.summary });
 export const useItemLocks = (itemId?: string) => useQuery({ queryKey: ["inventory", "item-locks", itemId], queryFn: () => locksApi.forItem(itemId!), enabled: !!itemId });
+export const useSalesReservations = (itemId?: string) => useQuery({ queryKey: ["inventory", "sales-reservations", itemId], queryFn: () => locksApi.sales(itemId) });
 export const useMaterialRequests = () => useQuery({ queryKey: ["inventory", "mrs"], queryFn: mrApi.list });
 export const useMrPreview = (mrId: string) => useQuery({ queryKey: ["inventory", "mr-preview", mrId], queryFn: () => mrApi.preview(mrId), staleTime: 0, gcTime: 0 });
 export const useShortages = () => useQuery({ queryKey: ["inventory", "shortages"], queryFn: shortagesApi.grouped });
@@ -35,7 +40,11 @@ export const useShortages = () => useQuery({ queryKey: ["inventory", "shortages"
 /** Any lock change moves availability everywhere. */
 function useStockMutation<V, R>(fn: (v: V) => Promise<R>) {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: fn, onSuccess: () => qc.invalidateQueries({ queryKey: ["inventory"] }) });
+  return useMutation({ mutationFn: fn, onSuccess: () => {
+    void qc.invalidateQueries({ queryKey: ["inventory"] });
+    void qc.invalidateQueries({ queryKey: ["sales-orders"] });
+    void qc.invalidateQueries({ queryKey: ["dispatches"] });
+  } });
 }
 export const useReleaseLocks = () => useStockMutation((v: { ids: string[]; qty?: number; reason: string }) => locksApi.release(v.ids, v.qty, v.reason));
 export const useProcessMr = () => useStockMutation(mrApi.process);

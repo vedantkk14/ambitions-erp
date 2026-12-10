@@ -6,7 +6,7 @@ import { createLedger, isQcHold, round3, StockError, type MovementInput } from "
 import { buildHistory, items } from "./api/seed";
 import { demoMaterialRequests } from "./api/mr-seed";
 import type {
-  LineCheck, LocationCode, MaterialRequest, MaterialStatus, MrStatus, Shortage, SourceDoc, StockLock, StockMovement, StockSummary,
+  ItemMaster, LineCheck, LocationCode, MaterialRequest, MaterialStatus, MrStatus, Shortage, SourceDoc, StockLock, StockMovement, StockSummary, Uom,
 } from "./types";
 
 export { StockError };
@@ -27,11 +27,15 @@ export function getMaterialRequest(mrId: string): MaterialRequest {
 
 /* ---------- movements ---------- */
 const locks: StockLock[] = [];
+interface SalesReservation { orderId: string; lineId: string; itemId: string; location: LocationCode; batch: string; qty: number }
+const salesReservations: SalesReservation[] = [];
+const salesLocked = (itemId: string, location?: string, batch?: string, excludeOrderId?: string) =>
+  round3(salesReservations.filter((r) => r.itemId === itemId && (!location || r.location === location) && (batch === undefined || r.batch === batch) && r.orderId !== excludeOrderId).reduce((sum, r) => sum + r.qty, 0));
 const shortages: Shortage[] = [];
 const remaining = (l: StockLock) => round3(l.qty - l.qtyIssued - l.qtyReleased);
 const isOpen = (l: StockLock) => l.status === "Active" || l.status === "Partially issued";
 const lockedOnLot = (itemId: string, location: string, batch: string) =>
-  round3(locks.filter((l) => isOpen(l) && l.itemId === itemId && l.location === location && l.batch === batch).reduce((sum, l) => sum + remaining(l), 0));
+  round3(salesLocked(itemId, location, batch) + locks.filter((l) => isOpen(l) && l.itemId === itemId && l.location === location && l.batch === batch).reduce((sum, l) => sum + remaining(l), 0));
 
 /** Stock leaving a lot may not eat into what is locked there. */
 function assertLocksCovered(inputs: MovementInput[]) {
@@ -66,7 +70,7 @@ export const getBalance = (itemId: string, locationId: LocationCode, batch = "")
 export const getAverageCost = (itemId: string) => ledger.averageCost(itemId);
 
 export const getLocked = (itemId: string, locationId?: LocationCode) =>
-  round3(locks.filter((l) => isOpen(l) && l.itemId === itemId && (!locationId || l.location === locationId)).reduce((sum, l) => sum + remaining(l), 0));
+  round3(salesLocked(itemId, locationId) + locks.filter((l) => isOpen(l) && l.itemId === itemId && (!locationId || l.location === locationId)).reduce((sum, l) => sum + remaining(l), 0));
 export const getLockedOnLot = lockedOnLot;
 // TODO(stage 6): sum open purchase order balances.
 const getOnOrder = (itemId: string): number => (void itemId, 0);
@@ -86,6 +90,90 @@ export function getStockSummary(itemId: string, locationId?: LocationCode): Stoc
 
 export const getAvailable = (itemId: string, locationId?: LocationCode) => getStockSummary(itemId, locationId).available;
 
+/** Catalog references are joined by exact code, never by product name or a guessed conversion. */
+export const findStockItem = (code: string) => items.find((item) => item.sku.toUpperCase() === code.toUpperCase());
+export function registerStockItem(input: { ref: string; code: string; name: string; specification: string; baseUom: string }): ItemMaster {
+  const existing = findStockItem(input.code);
+  if (existing) return { ...existing };
+  const item: ItemMaster = {
+    id: input.ref, sku: input.code, name: input.name, spec: input.specification,
+    uom: input.baseUom as Uom, type: "FG", altUom: null, batchTracked: false,
+    reorderLevel: null, packs: {},
+  };
+  if (items.some((row) => row.id === item.id)) throw new StockError("unknownItem", "Catalog reference conflicts with another stock item.");
+  items.push(item);
+  // New catalog items start with no stock; registration never invents an opening balance.
+  return { ...item };
+}
+
+export const getSalesReservations = (itemId?: string) => salesReservations.filter((r) => !itemId || r.itemId === itemId).map((r) => ({ ...r }));
+export const getAvailableForSales = (itemId: string, excludeOrderId?: string) =>
+  round3(getAvailable(itemId) + (excludeOrderId ? salesReservations.filter((r) => r.itemId === itemId && r.orderId === excludeOrderId).reduce((sum, r) => sum + r.qty, 0) : 0));
+
+export function releaseSalesReservation(orderId: string, lineId?: string): number {
+  let released = 0;
+  for (let index = salesReservations.length - 1; index >= 0; index--) {
+    const row = salesReservations[index];
+    if (row.orderId === orderId && (lineId === undefined || row.lineId === lineId)) {
+      released += row.qty;
+      salesReservations.splice(index, 1);
+    }
+  }
+  return round3(released);
+}
+
+/** Replace a line's reservation; all quantities are in the inventory base unit. */
+export function reserveSalesStock(orderId: string, lineId: string, itemId: string, qty: number): number {
+  itemOf(itemId);
+  if (!Number.isFinite(qty) || qty < 0) throw new StockError("invalidQty", "Quantity must be nonnegative.");
+  releaseSalesReservation(orderId, lineId);
+  let left = round3(qty);
+  for (const lot of freeLots(itemId)) {
+    const take = round3(Math.min(left, lot.free));
+    if (take > 0) salesReservations.push({ orderId, lineId, itemId, location: lot.location, batch: lot.batch, qty: take });
+    left = round3(left - take);
+    if (left <= 0) break;
+  }
+  return round3(qty - left);
+}
+
+/** Validate an entire dispatch before changing its ledger or reservations. */
+export function dispatchSalesStock(orderId: string, lines: { lineId: string; itemId: string; qty: number }[], createdBy: string, dispatchRef = orderId): StockMovement[] {
+  const inputs: MovementInput[] = [];
+  const usedFree = new Map<string, number>();
+  const consumed = new Map<SalesReservation, number>();
+  const seen = new Set<string>();
+  for (const line of lines) {
+    itemOf(line.itemId);
+    if (seen.has(line.lineId)) throw new StockError("invalidQty", "A dispatch cannot repeat an order line.");
+    seen.add(line.lineId);
+    let left = round3(positive(line.qty));
+    for (const lot of ledger.balancesFor(line.itemId).filter((row) => !isQcHold(row.location))) {
+      const key = `${line.itemId}|${lot.location}|${lot.batch}`;
+      const own = salesReservations.filter((r) => r.orderId === orderId && r.lineId === line.lineId && r.itemId === line.itemId && r.location === lot.location && r.batch === lot.batch);
+      const held = round3(own.reduce((sum, r) => sum + r.qty, 0));
+      const free = Math.max(0, round3(lot.qty - lockedOnLot(line.itemId, lot.location, lot.batch) - (usedFree.get(key) ?? 0)));
+      const take = round3(Math.min(left, held + free));
+      if (take <= 0) continue;
+      let usingHeld = Math.min(take, held);
+      usedFree.set(key, round3((usedFree.get(key) ?? 0) + take - usingHeld));
+      for (const reservation of own) {
+        const amount = Math.min(usingHeld, reservation.qty);
+        consumed.set(reservation, amount);
+        usingHeld = round3(usingHeld - amount);
+      }
+      inputs.push({ itemId: line.itemId, locationId: lot.location, batch: lot.batch, qty: -take, type: "DISPATCH", sourceDoc: { type: "DS", id: dispatchRef, lineId: line.lineId }, createdBy });
+      left = round3(left - take);
+      if (left <= 0) break;
+    }
+    if (left > 0) throw new StockError("insufficient", `Not enough available stock for ${itemOf(line.itemId).sku}.`);
+  }
+  const movements = ledger.postMany(inputs);
+  for (const [reservation, amount] of consumed) reservation.qty = round3(reservation.qty - amount);
+  for (let index = salesReservations.length - 1; index >= 0; index--) if (!salesReservations[index].qty) salesReservations.splice(index, 1);
+  return movements;
+}
+
 interface StockRequest {
   itemId: string;
   locationId: LocationCode;
@@ -96,7 +184,7 @@ interface StockRequest {
 }
 
 const positive = (qty: number) => {
-  if (!(qty > 0)) throw new StockError("invalidQty", "Quantity must be greater than zero.");
+  if (!Number.isFinite(qty) || round3(qty) <= 0) throw new StockError("invalidQty", "Quantity must be greater than zero.");
   return qty;
 };
 

@@ -29,8 +29,7 @@ paths:
       tags:
       - schema
       security:
-      - cookieAuth: []
-      - basicAuth: []
+      - sessionJWT: []
       - {}
       responses:
         '200':
@@ -52,6 +51,370 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/auth/csrf/:
+    get:
+      operationId: v1_auth_csrf_retrieve
+      summary: Initialize CSRF cookie
+      tags:
+      - Auth
+      security:
+      - {}
+      responses:
+        '204':
+          description: No response body
+  /api/v1/auth/invitations/:
+    post:
+      operationId: v1_auth_invitations_create
+      summary: Invite a user
+      tags:
+      - Auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InvitationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InvitationRequest'
+        required: true
+      security:
+      - sessionJWT: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResult'
+          description: ''
+  /api/v1/auth/invitations/accept/:
+    post:
+      operationId: v1_auth_invitations_accept_create
+      summary: Accept a one-time invitation
+      tags:
+      - Auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcceptInvitationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AcceptInvitationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AcceptInvitationRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResult'
+          description: ''
+  /api/v1/auth/login/:
+    post:
+      operationId: v1_auth_login_create
+      summary: Sign in with email
+      tags:
+      - Auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResult'
+          description: ''
+  /api/v1/auth/logout/:
+    post:
+      operationId: v1_auth_logout_create
+      summary: Revoke current device session
+      tags:
+      - Auth
+      security:
+      - {}
+      responses:
+        '204':
+          description: No response body
+  /api/v1/auth/logout-all/:
+    post:
+      operationId: v1_auth_logout_all_create
+      summary: Revoke all device sessions
+      tags:
+      - Auth
+      security:
+      - sessionJWT: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/auth/me/:
+    get:
+      operationId: v1_auth_me_retrieve
+      summary: Current identity and permissions
+      tags:
+      - Auth
+      security:
+      - sessionJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+  /api/v1/auth/mfa/backup-codes/regenerate/:
+    post:
+      operationId: v1_auth_mfa_backup_codes_regenerate_create
+      summary: Replace backup codes
+      tags:
+      - Auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegenerateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RegenerateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegenerateRequest'
+        required: true
+      security:
+      - sessionJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResult'
+          description: ''
+  /api/v1/auth/mfa/setup/confirm/:
+    post:
+      operationId: v1_auth_mfa_setup_confirm_create
+      summary: Confirm authenticator setup
+      tags:
+      - Auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MFAConfirmRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MFAConfirmRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MFAConfirmRequest'
+        required: true
+      security:
+      - sessionJWT: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResult'
+          description: ''
+  /api/v1/auth/mfa/setup/start/:
+    post:
+      operationId: v1_auth_mfa_setup_start_create
+      summary: Start authenticator setup
+      tags:
+      - Auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MFATokenRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MFATokenRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MFATokenRequest'
+      security:
+      - sessionJWT: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MFASetup'
+          description: ''
+  /api/v1/auth/mfa/verify/:
+    post:
+      operationId: v1_auth_mfa_verify_create
+      summary: Verify MFA challenge
+      tags:
+      - Auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MFACodeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MFACodeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MFACodeRequest'
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResult'
+          description: ''
+  /api/v1/auth/password/change/:
+    post:
+      operationId: v1_auth_password_change_create
+      summary: Change account password
+      tags:
+      - Auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+        required: true
+      security:
+      - sessionJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResult'
+          description: ''
+  /api/v1/auth/password/reset/confirm/:
+    post:
+      operationId: v1_auth_password_reset_confirm_create
+      summary: Reset password using one-time link
+      tags:
+      - Auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetConfirmRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ResetConfirmRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ResetConfirmRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '204':
+          description: No response body
+  /api/v1/auth/password/reset/request/:
+    post:
+      operationId: v1_auth_password_reset_request_create
+      summary: Request password reset
+      tags:
+      - Auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ResetRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ResetRequestRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResult'
+          description: ''
+  /api/v1/auth/refresh/:
+    post:
+      operationId: v1_auth_refresh_create
+      summary: Rotate refresh cookie
+      tags:
+      - Auth
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResult'
+          description: ''
+  /api/v1/auth/sessions/:
+    get:
+      operationId: v1_auth_sessions_list
+      summary: List own active sessions
+      tags:
+      - Auth
+      security:
+      - sessionJWT: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Session'
+          description: ''
+  /api/v1/auth/sessions/{id}/:
+    delete:
+      operationId: v1_auth_sessions_destroy
+      summary: Revoke one own session
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Auth
+      security:
+      - sessionJWT: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/catalog/items/:
     get:
       operationId: v1_catalog_items_list
@@ -71,9 +434,7 @@ paths:
       tags:
       - Items
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -98,9 +459,7 @@ paths:
               $ref: '#/components/schemas/ItemRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '201':
           content:
@@ -121,9 +480,7 @@ paths:
       tags:
       - Items
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -155,9 +512,7 @@ paths:
               $ref: '#/components/schemas/ItemRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -188,9 +543,7 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedItemRequest'
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -210,9 +563,7 @@ paths:
       tags:
       - Items
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '204':
           description: No response body
@@ -229,9 +580,7 @@ paths:
       tags:
       - Items
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -252,9 +601,7 @@ paths:
       tags:
       - Items
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -290,9 +637,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -317,9 +662,7 @@ paths:
               $ref: '#/components/schemas/ItemTypeRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '201':
           content:
@@ -340,9 +683,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -374,9 +715,7 @@ paths:
               $ref: '#/components/schemas/ItemTypeRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -407,9 +746,7 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedItemTypeRequest'
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -429,9 +766,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '204':
           description: No response body
@@ -448,9 +783,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -471,9 +804,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -494,9 +825,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -517,9 +846,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -558,9 +885,7 @@ paths:
               $ref: '#/components/schemas/ReorderRequestRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -596,9 +921,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -623,9 +946,7 @@ paths:
               $ref: '#/components/schemas/MaterialTypeRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '201':
           content:
@@ -646,9 +967,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -680,9 +999,7 @@ paths:
               $ref: '#/components/schemas/MaterialTypeRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -713,9 +1030,7 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedMaterialTypeRequest'
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -735,9 +1050,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '204':
           description: No response body
@@ -754,9 +1067,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -777,9 +1088,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -800,9 +1109,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -823,9 +1130,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -864,9 +1169,7 @@ paths:
               $ref: '#/components/schemas/ReorderRequestRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -902,9 +1205,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -929,9 +1230,7 @@ paths:
               $ref: '#/components/schemas/StorageConditionRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '201':
           content:
@@ -952,9 +1251,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -986,9 +1283,7 @@ paths:
               $ref: '#/components/schemas/StorageConditionRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -1019,9 +1314,7 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedStorageConditionRequest'
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -1041,9 +1334,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '204':
           description: No response body
@@ -1060,9 +1351,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -1083,9 +1372,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -1106,9 +1393,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -1129,9 +1414,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -1170,9 +1453,7 @@ paths:
               $ref: '#/components/schemas/ReorderRequestRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -1199,9 +1480,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -1226,9 +1505,7 @@ paths:
               $ref: '#/components/schemas/UomConversionRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '201':
           content:
@@ -1249,9 +1526,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -1283,9 +1558,7 @@ paths:
               $ref: '#/components/schemas/UomConversionRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -1316,9 +1589,7 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedUomConversionRequest'
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -1338,9 +1609,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '204':
           description: No response body
@@ -1372,9 +1641,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -1399,9 +1666,7 @@ paths:
               $ref: '#/components/schemas/UnitOfMeasureRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '201':
           content:
@@ -1422,9 +1687,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -1456,9 +1719,7 @@ paths:
               $ref: '#/components/schemas/UnitOfMeasureRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -1489,9 +1750,7 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedUnitOfMeasureRequest'
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -1511,9 +1770,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '204':
           description: No response body
@@ -1530,9 +1787,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -1553,9 +1808,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -1576,9 +1829,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -1599,9 +1850,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -1631,9 +1880,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -1672,9 +1919,7 @@ paths:
               $ref: '#/components/schemas/ReorderRequestRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -1710,9 +1955,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -1737,9 +1980,7 @@ paths:
               $ref: '#/components/schemas/CountryRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '201':
           content:
@@ -1760,9 +2001,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -1794,9 +2033,7 @@ paths:
               $ref: '#/components/schemas/CountryRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -1827,9 +2064,7 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedCountryRequest'
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -1849,9 +2084,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '204':
           description: No response body
@@ -1868,9 +2101,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -1891,9 +2122,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -1914,9 +2143,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -1937,9 +2164,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -1978,9 +2203,7 @@ paths:
               $ref: '#/components/schemas/ReorderRequestRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -2016,9 +2239,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -2043,9 +2264,7 @@ paths:
               $ref: '#/components/schemas/CurrencyRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '201':
           content:
@@ -2066,9 +2285,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -2100,9 +2317,7 @@ paths:
               $ref: '#/components/schemas/CurrencyRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -2133,9 +2348,7 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedCurrencyRequest'
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -2155,9 +2368,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '204':
           description: No response body
@@ -2174,9 +2385,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -2197,9 +2406,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -2220,9 +2427,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -2243,9 +2448,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -2284,9 +2487,7 @@ paths:
               $ref: '#/components/schemas/ReorderRequestRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -2322,9 +2523,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -2349,9 +2548,7 @@ paths:
               $ref: '#/components/schemas/LocationRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '201':
           content:
@@ -2372,9 +2569,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -2406,9 +2601,7 @@ paths:
               $ref: '#/components/schemas/LocationRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -2439,9 +2632,7 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedLocationRequest'
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -2461,9 +2652,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '204':
           description: No response body
@@ -2480,9 +2669,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -2503,9 +2690,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -2526,9 +2711,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -2549,9 +2732,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -2590,9 +2771,7 @@ paths:
               $ref: '#/components/schemas/ReorderRequestRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -2628,9 +2807,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -2655,9 +2832,7 @@ paths:
               $ref: '#/components/schemas/StateCountyRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '201':
           content:
@@ -2678,9 +2853,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -2712,9 +2885,7 @@ paths:
               $ref: '#/components/schemas/StateCountyRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -2745,9 +2916,7 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedStateCountyRequest'
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -2767,9 +2936,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '204':
           description: No response body
@@ -2786,9 +2953,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -2809,9 +2974,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -2832,9 +2995,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -2855,9 +3016,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -2896,9 +3055,7 @@ paths:
               $ref: '#/components/schemas/ReorderRequestRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -2964,9 +3121,7 @@ paths:
       tags:
       - Enquiries
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -2993,9 +3148,7 @@ paths:
               $ref: '#/components/schemas/EnquiryWriteRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '201':
           content:
@@ -3016,9 +3169,7 @@ paths:
       tags:
       - Enquiries
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -3050,9 +3201,7 @@ paths:
               $ref: '#/components/schemas/EnquiryWriteRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -3072,9 +3221,7 @@ paths:
       tags:
       - Enquiries
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '204':
           description: No response body
@@ -3103,9 +3250,7 @@ paths:
               $ref: '#/components/schemas/EnquiryAssignRequestRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -3139,9 +3284,7 @@ paths:
               $ref: '#/components/schemas/EnquiryWriteRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -3174,9 +3317,7 @@ paths:
               $ref: '#/components/schemas/EnquiryStatusRequestRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -3203,9 +3344,7 @@ paths:
               $ref: '#/components/schemas/EnquiryMobileCheckRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -3220,9 +3359,7 @@ paths:
       tags:
       - Enquiries
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -3273,9 +3410,7 @@ paths:
       tags:
       - Enquiries
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -3301,9 +3436,7 @@ paths:
               $ref: '#/components/schemas/EnquiryImportRequestRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -3317,9 +3450,7 @@ paths:
       tags:
       - Enquiries
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -3335,9 +3466,7 @@ paths:
       tags:
       - Enquiries
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -3373,9 +3502,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -3400,9 +3527,7 @@ paths:
               $ref: '#/components/schemas/EnquirySectorRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '201':
           content:
@@ -3423,9 +3548,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -3457,9 +3580,7 @@ paths:
               $ref: '#/components/schemas/EnquirySectorRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -3490,9 +3611,7 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedEnquirySectorRequest'
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -3512,9 +3631,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '204':
           description: No response body
@@ -3531,9 +3648,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -3554,9 +3669,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -3577,9 +3690,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -3600,9 +3711,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -3641,9 +3750,7 @@ paths:
               $ref: '#/components/schemas/ReorderRequestRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -3679,9 +3786,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -3706,9 +3811,7 @@ paths:
               $ref: '#/components/schemas/EnquirySourceRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '201':
           content:
@@ -3729,9 +3832,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -3763,9 +3864,7 @@ paths:
               $ref: '#/components/schemas/EnquirySourceRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -3796,9 +3895,7 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedEnquirySourceRequest'
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -3818,9 +3915,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '204':
           description: No response body
@@ -3837,9 +3932,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -3860,9 +3953,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -3883,9 +3974,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -3906,9 +3995,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -3947,9 +4034,7 @@ paths:
               $ref: '#/components/schemas/ReorderRequestRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -3985,9 +4070,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -4012,9 +4095,7 @@ paths:
               $ref: '#/components/schemas/EnquiryStatusRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '201':
           content:
@@ -4035,9 +4116,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -4069,9 +4148,7 @@ paths:
               $ref: '#/components/schemas/EnquiryStatusRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -4102,9 +4179,7 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedEnquiryStatusRequest'
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -4124,9 +4199,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '204':
           description: No response body
@@ -4143,9 +4216,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -4166,9 +4237,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -4189,9 +4258,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -4212,9 +4279,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -4253,9 +4318,7 @@ paths:
               $ref: '#/components/schemas/ReorderRequestRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -4291,9 +4354,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -4318,9 +4379,7 @@ paths:
               $ref: '#/components/schemas/JobTypeRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '201':
           content:
@@ -4341,9 +4400,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -4375,9 +4432,7 @@ paths:
               $ref: '#/components/schemas/JobTypeRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -4408,9 +4463,7 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedJobTypeRequest'
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -4430,9 +4483,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '204':
           description: No response body
@@ -4449,9 +4500,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -4472,9 +4521,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -4495,9 +4542,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -4518,9 +4563,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -4559,9 +4602,7 @@ paths:
               $ref: '#/components/schemas/ReorderRequestRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -4597,9 +4638,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -4624,9 +4663,7 @@ paths:
               $ref: '#/components/schemas/ScopeOfWorkRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '201':
           content:
@@ -4647,9 +4684,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -4681,9 +4716,7 @@ paths:
               $ref: '#/components/schemas/ScopeOfWorkRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -4714,9 +4747,7 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchedScopeOfWorkRequest'
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -4736,9 +4767,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '204':
           description: No response body
@@ -4755,9 +4784,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -4778,9 +4805,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -4801,9 +4826,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -4824,9 +4847,7 @@ paths:
       tags:
       - Masters
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -4865,9 +4886,7 @@ paths:
               $ref: '#/components/schemas/ReorderRequestRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -4914,9 +4933,7 @@ paths:
       tags:
       - Quotations
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -4943,9 +4960,7 @@ paths:
               $ref: '#/components/schemas/QuotationWriteRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '201':
           content:
@@ -4966,9 +4981,7 @@ paths:
       tags:
       - Quotations
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -5000,9 +5013,7 @@ paths:
               $ref: '#/components/schemas/QuotationWriteRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -5035,9 +5046,7 @@ paths:
               $ref: '#/components/schemas/QuotationActionRequestRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -5058,9 +5067,7 @@ paths:
       tags:
       - Quotations
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -5081,9 +5088,7 @@ paths:
       tags:
       - Quotations
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -5116,9 +5121,7 @@ paths:
               $ref: '#/components/schemas/QuotationLinkRequestRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -5139,9 +5142,7 @@ paths:
       tags:
       - Quotations
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -5155,9 +5156,7 @@ paths:
       tags:
       - Quotations
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -5183,9 +5182,7 @@ paths:
               $ref: '#/components/schemas/RepriceRequest'
         required: true
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -5199,9 +5196,7 @@ paths:
       tags:
       - Quotations
       security:
-      - cookieAuth: []
-      - basicAuth: []
-      - {}
+      - sessionJWT: []
       responses:
         '200':
           content:
@@ -5211,6 +5206,47 @@ paths:
           description: ''
 components:
   schemas:
+    AcceptInvitationRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 256
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 1024
+      required:
+      - password
+      - token
+    AuthResult:
+      type: object
+      properties:
+        access:
+          type: string
+        user:
+          $ref: '#/components/schemas/User'
+        status:
+          $ref: '#/components/schemas/AuthResultStatusEnum'
+        mfa_token:
+          type: string
+        backup_codes:
+          type: array
+          items:
+            type: string
+        message:
+          type: string
+    AuthResultStatusEnum:
+      enum:
+      - mfa_required
+      - mfa_setup_required
+      type: string
+      description: |-
+        * `mfa_required` - mfa_required
+        * `mfa_setup_required` - mfa_setup_required
     CategoryEnum:
       enum:
       - weight
@@ -5225,6 +5261,22 @@ components:
         * `area` - Area
         * `volume` - Volume
         * `count` - Count
+    ChangePasswordRequest:
+      type: object
+      properties:
+        current_password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 1024
+        new_password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 1024
+      required:
+      - current_password
+      - new_password
     Country:
       type: object
       description: Base for master serializers. Subclass Meta must set `model` and
@@ -5765,13 +5817,37 @@ components:
       type: object
       properties:
         status:
-          $ref: '#/components/schemas/StatusEnum'
+          $ref: '#/components/schemas/HealthResponseStatusEnum'
         time:
           type: string
           format: date-time
       required:
       - status
       - time
+    HealthResponseStatusEnum:
+      enum:
+      - ok
+      type: string
+      description: '* `ok` - ok'
+    InvitationRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+        full_name:
+          type: string
+          minLength: 1
+          maxLength: 254
+        role_code:
+          type: string
+          minLength: 1
+          maxLength: 100
+      required:
+      - email
+      - full_name
+      - role_code
     Item:
       type: object
       properties:
@@ -6287,6 +6363,21 @@ components:
         * `ORGANISATION` - Organisation
         * `STORE` - Store
         * `WAREHOUSE` - Warehouse
+    LoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 1024
+      required:
+      - email
+      - password
     LookupUsage:
       type: object
       properties:
@@ -6300,6 +6391,60 @@ components:
       required:
       - total
       - used_in
+    MFACodeRequest:
+      type: object
+      properties:
+        mfa_token:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 2048
+        code:
+          type: string
+          writeOnly: true
+          minLength: 1
+          pattern: ^\d{6}$
+        backup_code:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 100
+    MFAConfirmRequest:
+      type: object
+      properties:
+        mfa_token:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 2048
+        code:
+          type: string
+          writeOnly: true
+          minLength: 1
+          pattern: ^\d{6}$
+      required:
+      - code
+    MFASetup:
+      type: object
+      properties:
+        secret:
+          type: string
+        otpauth_uri:
+          type: string
+        qr_svg_data_uri:
+          type: string
+      required:
+      - otpauth_uri
+      - qr_svg_data_uri
+      - secret
+    MFATokenRequest:
+      type: object
+      properties:
+        mfa_token:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 2048
     MaterialType:
       type: object
       description: Base for master serializers. Subclass Meta must set `model` and
@@ -7297,7 +7442,9 @@ components:
           type: integer
           nullable: true
         salespersonId:
-          $ref: '#/components/schemas/SalespersonIdEnum'
+          type: string
+          minLength: 1
+          maxLength: 40
         date:
           type: string
           format: date
@@ -7366,6 +7513,22 @@ components:
       - priceBasis
       - salespersonId
       - validUntil
+    RegenerateRequest:
+      type: object
+      properties:
+        current_password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 1024
+        code:
+          type: string
+          writeOnly: true
+          minLength: 1
+          pattern: ^\d{6}$
+      required:
+      - code
+      - current_password
     ReorderRequestRequest:
       type: object
       properties:
@@ -7419,18 +7582,31 @@ components:
       - fromRate
       - lines
       - toCurrency
-    SalespersonIdEnum:
-      enum:
-      - u-omar
-      - u-ravi
-      - u-sara
-      - u-faisal
-      type: string
-      description: |-
-        * `u-omar` - u-omar
-        * `u-ravi` - u-ravi
-        * `u-sara` - u-sara
-        * `u-faisal` - u-faisal
+    ResetConfirmRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 256
+        new_password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 1024
+      required:
+      - new_password
+      - token
+    ResetRequestRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+      required:
+      - email
     ScopeOfWork:
       type: object
       description: Base for master serializers. Subclass Meta must set `model` and
@@ -7529,6 +7705,32 @@ components:
       description: |-
         * `Supply` - Supply
         * `Installation` - Installation
+    Session:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        ip:
+          type: string
+          nullable: true
+        user_agent:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        last_activity_at:
+          type: string
+          format: date-time
+        is_current:
+          type: boolean
+      required:
+      - created_at
+      - id
+      - ip
+      - is_current
+      - last_activity_at
+      - user_agent
     StageEnum:
       enum:
       - open
@@ -7625,11 +7827,6 @@ components:
       - code
       - country
       - name
-    StatusEnum:
-      enum:
-      - ok
-      type: string
-      description: '* `ok` - ok'
     StorageCondition:
       type: object
       description: Base for master serializers. Subclass Meta must set `model` and
@@ -7890,11 +8087,38 @@ components:
       - result
       - rounded
       - to
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+          format: email
+        full_name:
+          type: string
+        roles:
+          type: array
+          items:
+            type: string
+        permissions:
+          type: array
+          items:
+            type: string
+        mfa_enabled:
+          type: boolean
+        must_change_password:
+          type: boolean
+      required:
+      - email
+      - full_name
+      - id
+      - mfa_enabled
+      - must_change_password
+      - permissions
+      - roles
   securitySchemes:
-    basicAuth:
+    sessionJWT:
       type: http
-      scheme: basic
-    cookieAuth:
-      type: apiKey
-      in: cookie
-      name: sessionid
+      scheme: bearer
+      bearerFormat: JWT

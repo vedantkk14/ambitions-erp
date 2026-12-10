@@ -41,6 +41,10 @@ const view = (mr: MaterialRequest): MrView => ({
 });
 
 export const locksApi = {
+  sales: (itemId?: string) => respond(() => {
+    guard();
+    return stock.getSalesReservations(itemId).map((row) => ({ ...row, sku: item(row.itemId).sku, name: item(row.itemId).name, uom: item(row.itemId).uom }));
+  }),
   list: (params: ListParams = {}): Promise<Paginated<LockRow>> =>
     respond(() => { guard(); return paginate(order(filtered(params), params.ordering ?? "-number"), params, "inventory/locks"); }),
   counts: (params: ListParams = {}) => respond(() => {

@@ -1,4 +1,4 @@
-# Ambitions ERP
+﻿# Ambitions ERP
 
 API-first ERP for Ambitions Metal Products LLC, a security fencing manufacturer in Dubai.
 The monorepo contains the existing React frontend and a Django 5.2 LTS / Django REST Framework
@@ -260,3 +260,37 @@ Follow-up PRs:
 - Module owners replace legacy seed-id adapters with API master lookups in remaining mock modules.
 
 Shared merge changes still require a PR approved by all three developers.
+
+
+## Sales and inventory integration branch
+
+`integration/sales-inventory` starts from `origin/vedant` and includes
+`origin/vrishabh-dev`, `origin/shri` (already in the base),
+`origin/inventory/stock-foundation` and `origin/inventory/service-stubs`.
+
+Enquiries and enquiry-source masters use the authenticated permission system;
+run `python manage.py migrate` and `python manage.py sync_permissions` in the
+intended development database, then `python manage.py seed_dev` for local fixtures.
+Enquiry permissions are `sales.enquiry.view/add/change/delete`; they are separate
+from quotation permissions. Salesperson pickers use actual active accounts.
+
+The existing Sales order and dispatch demo now uses Inventory's single stock
+service. Reservations reduce the same availability shown in Inventory, order
+cancellation releases them, and loading a dispatch posts stock movements and
+consumes its reservations. A multi-line dispatch either posts all stock lines or
+none. Sales reservations appear on the Stock Locks page and item drawer. Catalog
+items join by exact code; similar products remain distinct. Base-unit conversion
+comes from catalog lookup metadata; unknown conversions are rejected and new
+stocked items start at zero. The previous Sales opening balances are Inventory
+fixtures rather than a second stock store.
+
+This connection remains a frontend demo: Sales orders, dispatches and Inventory
+stock are process-local browser state. The incoming backend Inventory services
+are explicitly non-persistent stubs, not an operational stock ledger. Enquiries,
+customers and quotations persist through Django. Durable sales-order conversion,
+warehouse-specific dispatch allocation, and server-side stock posting remain
+follow-up work. Do not treat the stub's fixed availability as physical stock.
+
+The integration lives in a separate worktree so existing uncommitted production
+work is preserved. Shared changes require the three developers' PR approvals
+before merging back into `vedant`.

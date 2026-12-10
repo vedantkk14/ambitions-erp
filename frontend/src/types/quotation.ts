@@ -65,6 +65,9 @@ export const catalogItemSchema = z.object({
   name: z.string(),
   specification: z.string(),
   uom: z.string(),
+  isStocked: z.boolean().optional(),
+  baseUom: z.string().optional(),
+  salesToBaseFactor: z.number().nullable().optional(),
   /** Master-data ids (see src/masters/adapters.ts). */
   itemTypeId: z.number().nullish(),
   materialTypeId: z.number().nullish(),

@@ -15,6 +15,7 @@ import { relativeTime } from "../lib/inventory";
 import { ReleaseDialog } from "./ReleaseDialog";
 import { t } from "../i18n";
 import { LOCK_STATUSES } from "../types";
+import { SalesReservations } from "../components/SalesReservations";
 
 const TONE = { Active: "info", "Partially issued": "warning", Issued: "success", Released: "neutral" } as const;
 const isOpen = (l: LockRow) => l.status === "Active" || l.status === "Partially issued";
@@ -55,6 +56,7 @@ export function StockLocks() {
 
   return (
     <>
+      <SalesReservations />
       <DocListPage<LockRow>
         queryKey={locksKey}
         fetchList={locksApi.list}
