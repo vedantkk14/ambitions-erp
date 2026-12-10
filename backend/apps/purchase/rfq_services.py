@@ -13,6 +13,7 @@ from django.core.mail import EmailMessage
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.auth import has_permission
 from apps.core.exceptions import DomainError, VersionConflict
 from apps.core.models import Currency, Location
 from apps.core.services import next_number
@@ -594,8 +595,9 @@ def _apply_selections(rfq, selections, user):
             raise _error(
                 f"{line.item.code}: the quantities must add up to {line.qty:f}.", "qty_mismatch"
             )
+    exempt = bool(user) and has_permission(user, "rfq.select_own_entry")
     for entry, value in values.items():
-        if user and value > approval_limit_fils() and entry.entered_by_id == user.pk:
+        if user and not exempt and value > approval_limit_fils() and entry.entered_by_id == user.pk:
             raise _error(
                 "Someone else must select a quote you entered above the approval limit.",
                 "selection_not_allowed",
