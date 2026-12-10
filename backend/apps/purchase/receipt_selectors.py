@@ -81,6 +81,8 @@ def row(receipt) -> dict:
 
 
 def detail(receipt, user) -> dict:
+    from . import inspection_selectors
+
     # Imported here: the services import chain reads `selectors`, which re-exports this module.
     from .receipt_services import duplicate_dn_warnings
 
@@ -98,6 +100,7 @@ def detail(receipt, user) -> dict:
         "driver": receipt.driver,
         "over_reason": receipt.over_reason,
         "cancel_reason": receipt.cancel_reason,
+        "inspection": inspection_selectors.summary(receipt),
         "location": receipt.location.name if receipt.location else "",
         "lines": [
             {

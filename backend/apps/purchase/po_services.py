@@ -339,7 +339,7 @@ def _apply_lines(po, rows, *, floor=False, user=None):
                     f"{line.item.code}: quantity must be more than zero.", "invalid_quantity"
                 )
             stock = _stock_qty(qty, line.conversion)
-            if floor and stock < line.qty_received + line.closed_qty:
+            if floor and stock < line.qty_received - line.qty_rejected + line.closed_qty:
                 raise _error(
                     f"{line.item.code}: {line.qty_received:f} has already been received.",
                     "below_received",

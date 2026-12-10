@@ -1,6 +1,8 @@
-from django.urls import path
+from django.urls import include, path
+from rest_framework.routers import DefaultRouter
 
 from . import document_views as documents
+from . import inspection_views as qc
 from . import po_views as po
 from . import receipt_views as receipts
 from . import rfq_views as rfq
@@ -28,6 +30,19 @@ urlpatterns = [
     path(f"{_one}lock-instead/", views.LockInsteadView.as_view(), name="requisition-lock"),
     path("low-stock/", views.LowStockView.as_view(), name="low-stock"),
     path("items/", views.ItemOptionsView.as_view(), name="items"),
+    path("inspections/", qc.QueueView.as_view(), name="inspections"),
+    path("inspections/counts/", qc.QueueCountsView.as_view(), name="inspection-counts"),
+    path("inspections/<str:number>/", qc.InspectionView.as_view(), name="inspection"),
+    path(
+        "inspections/<str:number>/complete/",
+        qc.CompleteView.as_view(),
+        name="inspection-complete",
+    ),
+    path(
+        "inspections/<str:number>/resolve-hold/",
+        qc.ResolveHoldView.as_view(),
+        name="inspection-resolve-hold",
+    ),
     path("receipts/", receipts.ReceiptListView.as_view(), name="receipts"),
     path("receipts/counts/", receipts.ReceiptCountsView.as_view(), name="receipt-counts"),
     path("receipts/open-orders/", receipts.OpenOrdersView.as_view(), name="receipt-open-orders"),
@@ -109,3 +124,10 @@ urlpatterns = [
     path(f"{_sup}no-response/", rfq.NoResponseView.as_view(), name="rfq-no-response"),
     path(f"{_sup}decline/", rfq.DeclineView.as_view(), name="rfq-decline"),
 ]
+
+masters = DefaultRouter()
+masters.include_root_view = False
+masters.register(
+    "inspection-parameters", qc.InspectionParameterViewSet, basename="inspection-parameters"
+)
+urlpatterns += [path("masters/", include(masters.urls))]

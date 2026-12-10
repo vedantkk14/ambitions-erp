@@ -80,11 +80,23 @@ def _receipt_parent(ref):
     return Parent("receiving.view", "receiving.create", draft)
 
 
+def _inspection_parent(ref):
+    from .models import Inspection
+
+    found = Inspection.objects.filter(number=ref).first()
+    if found is None:
+        return None
+    # Photos may be removed only until the inspection is completed.
+    draft = found.status == Inspection.Status.DRAFT
+    return Parent("qc.view", "qc.inspect", draft)
+
+
 _PARENTS = {
     Owner.RFQ: _rfq_parent,
     Owner.PO: _po_parent,
     Owner.SUPPLIER: _supplier_parent,
     Owner.RECEIPT: _receipt_parent,
+    Owner.INSPECTION: _inspection_parent,
 }
 
 

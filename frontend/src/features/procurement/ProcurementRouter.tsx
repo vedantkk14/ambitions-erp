@@ -27,6 +27,9 @@ import { PoDirect } from "./pages/po/PoDirect";
 import { ReceiptList } from "./pages/receiving/ReceiptList";
 import { ReceiptDetail } from "./pages/receiving/ReceiptDetail";
 import { ReceiptForm } from "./pages/receiving/ReceiptForm";
+import { InspectionList } from "./pages/inspection/InspectionList";
+import { InspectionStart } from "./pages/inspection/InspectionStart";
+import { InspectionPage } from "./pages/inspection/InspectionPage";
 import { t } from "./i18n";
 import "./procurement.css";
 
@@ -62,6 +65,8 @@ export function ProcurementRouter() {
     page = !a ? <PoList /> : a === "new" ? <PoDirect /> : b === "edit" ? <PoForm key={a} number={a} /> : <PoDetail key={a} id={a} />;
   } else if (slug === "receiving") {
     page = !a ? <ReceiptList /> : a === "new" ? <ReceiptForm key="new" /> : b === "edit" ? <ReceiptForm key={a} number={a} /> : <ReceiptDetail key={a} id={a} />;
+  } else if (slug === "inspection") {
+    page = !a ? <InspectionList /> : a === "new" ? <InspectionStart /> : <InspectionPage key={a} id={a} />;
   } else {
     page = <PlaceholderPage title={t("errors.notFound")} />;
   }

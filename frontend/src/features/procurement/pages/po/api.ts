@@ -20,7 +20,7 @@ export interface PoLine {
   purchase_uom: string; conversion: number; stock_qty: number; stock_uom: string; unit_price: number;
   discount_pct: number; vat_code: VatCode; net_amount: number; vat_amount: number; line_total: number;
   required_by: string | null; expected_delivery: string | null; late_by_days: number; qty_received: number;
-  qty_closed: number; qty_balance: number; price_jump: number; over_reason: string; pr_number: string; sources: string[];
+  qty_closed: number; qty_rejected: number; qty_balance: number; price_jump: number; over_reason: string; pr_number: string; sources: string[];
 }
 export interface Po extends PoRow {
   payment_terms: string; delivery_terms: string; delivery_location: string; delivery_location_code: string;

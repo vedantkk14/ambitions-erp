@@ -55,7 +55,7 @@ function Lines({ po }: { po: Po }) {
               <tr key={l.id}>
                 <td><p className="font-medium">{l.sku}</p><p className="max-w-52 truncate text-[11px] text-muted-foreground">{l.name}</p></td>
                 <td className="tabular-nums">{formatQty(l.qty, l.purchase_uom)}</td>
-                <td className="tabular-nums">{formatQty(l.qty_received, l.stock_uom)}</td>
+                <td className="tabular-nums">{formatQty(l.qty_received, l.stock_uom)}{l.qty_rejected > 0 && <p className="text-[11px] text-[#b4441f]">{t("po.rejectedQty", { qty: formatQty(l.qty_rejected, l.stock_uom) })}</p>}</td>
                 <td className="tabular-nums">{formatQty(l.qty_balance, l.stock_uom)}</td>
                 <td><span className="flex items-center gap-1 tabular-nums">{price(l)}<PriceWarning line={l} /></span>{l.discount_pct > 0 && <p className="text-[11px] text-muted-foreground">−{l.discount_pct}%</p>}</td>
                 <td>{t(`po.vat.${l.vat_code}`)}</td>

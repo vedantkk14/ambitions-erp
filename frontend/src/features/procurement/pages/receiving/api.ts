@@ -15,6 +15,7 @@ export interface ReceiptLine {
   stock_uom: string; batch: string; batch_tracked: boolean; packages: number | null; net_weight: number | null; remarks: string;
 }
 export interface Receipt extends ReceiptRow {
+  inspection: { number: string; status: "DRAFT" | "COMPLETED"; result: "PASS" | "PARTIAL" | "FAIL" | ""; accepted: number; rejected: number; hold: number } | null;
   vehicle_no: string; driver: string; over_reason: string; cancel_reason: string; location: string; lines: ReceiptLine[];
   events: { id: string; action: string; note: string; by: string; at: string }[];
   actions: ("edit" | "post" | "cancel")[]; warnings: string[];

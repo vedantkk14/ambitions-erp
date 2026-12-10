@@ -6,8 +6,8 @@ from django.conf import settings
 from django.db import models
 from django.utils.text import get_valid_filename
 
-from apps.catalog.models import Item
-from apps.core.models import BaseModel, Currency, Location
+from apps.catalog.models import Item, MaterialType
+from apps.core.models import BaseModel, Currency, Location, LookupBase
 
 
 class PurchaseRequisition(BaseModel):
@@ -495,6 +495,8 @@ class PurchaseOrderLine(BaseModel):
     # Stock units. `qty_received` is written by receiving only.
     qty_received = models.DecimalField(max_digits=18, decimal_places=3, default=0)
     closed_qty = models.DecimalField(max_digits=18, decimal_places=3, default=0)
+    # Received but failed inspection, so still owed by the supplier.
+    qty_rejected = models.DecimalField(max_digits=18, decimal_places=3, default=0)
     # Stock units already counted as ordered on the requisition line.
     ordered_applied = models.DecimalField(max_digits=18, decimal_places=3, default=0)
     over_reason = models.CharField(max_length=255, blank=True)
@@ -506,7 +508,8 @@ class PurchaseOrderLine(BaseModel):
     @property
     def qty_balance(self):
         """Still to arrive; never negative, even after an over-delivery."""
-        return max(self.stock_qty - self.qty_received - self.closed_qty, Decimal(0))
+        owed = self.stock_qty - self.qty_received + self.qty_rejected - self.closed_qty
+        return max(owed, Decimal(0))
 
     def __str__(self):
         return f"{self.po_id}/{self.pk}"
@@ -563,6 +566,7 @@ class Document(BaseModel):
         PO = "PO", "Purchase order"
         SUPPLIER = "SUPPLIER", "Supplier"
         RECEIPT = "RECEIPT", "Material receipt"
+        INSPECTION = "INSPECTION", "Inspection"
 
     class Kind(models.TextChoices):
         QUOTATION = "QUOTATION", "Supplier quotation"
@@ -671,3 +675,107 @@ class MaterialReceiptEvent(models.Model):
 
     def __str__(self):
         return f"{self.receipt_id} {self.action}"
+
+
+class InspectionParameter(LookupBase):
+    """Something measured on incoming material, with the range that passes."""
+
+    material_type = models.ForeignKey(MaterialType, on_delete=models.PROTECT, related_name="+")
+    unit = models.CharField(max_length=20, blank=True)
+    min_value = models.DecimalField(max_digits=12, decimal_places=3, null=True, blank=True)
+    max_value = models.DecimalField(max_digits=12, decimal_places=3, null=True, blank=True)
+
+    class Meta(LookupBase.Meta):
+        pass
+
+
+class Inspection(BaseModel):
+    """Quality check of one material receipt. Moves no stock."""
+
+    class Status(models.TextChoices):
+        DRAFT = "DRAFT", "Draft"
+        COMPLETED = "COMPLETED", "Completed"
+
+    class Result(models.TextChoices):
+        PASS = "PASS", "Pass"
+        PARTIAL = "PARTIAL", "Partial"
+        FAIL = "FAIL", "Fail"
+
+    number = models.CharField(max_length=30, unique=True)
+    receipt = models.OneToOneField(
+        MaterialReceipt, on_delete=models.PROTECT, related_name="inspection"
+    )
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
+    result = models.CharField(max_length=8, choices=Result.choices, blank=True)
+    inspector = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    inspected_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-id"]
+
+    def __str__(self):
+        return self.number
+
+
+class InspectionLine(BaseModel):
+    inspection = models.ForeignKey(Inspection, on_delete=models.PROTECT, related_name="lines")
+    receipt_line = models.ForeignKey(
+        MaterialReceiptLine, on_delete=models.PROTECT, related_name="inspection_lines"
+    )
+    # In the receipt line's purchase unit; together they equal what was received.
+    qty_accepted = models.DecimalField(max_digits=18, decimal_places=3, default=0)
+    qty_rejected = models.DecimalField(max_digits=18, decimal_places=3, default=0)
+    qty_hold = models.DecimalField(max_digits=18, decimal_places=3, default=0)
+    mtc_attached = models.BooleanField(default=False)
+    reason = models.CharField(max_length=255, blank=True)
+    # [{parameter, name, unit, min, max, value, passed}] as they were when measured.
+    results = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"{self.inspection_id}/{self.pk}"
+
+
+class InspectionEvent(models.Model):
+    inspection = models.ForeignKey(Inspection, on_delete=models.PROTECT, related_name="events")
+    action = models.CharField(max_length=160)
+    note = models.CharField(max_length=500, blank=True)
+    by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name="+"
+    )
+    at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["at", "id"]
+
+    def __str__(self):
+        return f"{self.inspection_id} {self.action}"
+
+
+class PurchaseReturn(BaseModel):
+    """Rejected goods waiting to go back to the supplier. Posting comes later."""
+
+    class Status(models.TextChoices):
+        DRAFT = "DRAFT", "Draft"
+
+    number = models.CharField(max_length=30, unique=True)
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name="+")
+    po_line = models.ForeignKey(PurchaseOrderLine, on_delete=models.PROTECT, related_name="returns")
+    inspection_line = models.ForeignKey(
+        InspectionLine, on_delete=models.PROTECT, related_name="returns"
+    )
+    qty = models.DecimalField(max_digits=18, decimal_places=3)
+    purchase_uom = models.CharField(max_length=16)
+    stock_qty = models.DecimalField(max_digits=18, decimal_places=3)
+    reason = models.CharField(max_length=255)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
+
+    class Meta:
+        ordering = ["-id"]
+
+    def __str__(self):
+        return self.number

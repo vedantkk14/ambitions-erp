@@ -13,6 +13,8 @@ DOCUMENT_PREFIXES = {
     "PO": "Purchase order",
     "GRN": "Goods receipt",
     "RCV": "Material receipt",
+    "QI": "Quality inspection",
+    "PRT": "Purchase return",
     "SRN": "Supplier return",
     "MR": "Material request",
     "ADJ": "Stock adjustment",

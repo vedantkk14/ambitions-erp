@@ -127,7 +127,7 @@ short-close/ revisions/ pdf/`, and `rfqs/{number}/po-preview/`, `rfqs/{number}/c
 
 ## Still to come
 
-Stage 7 inspection, which releases received goods from QC hold.
+GRN, which releases accepted goods from QC hold, and posting purchase returns.
 Minimum order quantities are stored on `ItemSupplier` but not yet used to round suggestions.
 
 ## Material receipts
@@ -157,3 +157,30 @@ supplier_dn_no, received_at, inspection_status, location` (QC hold code) and `li
 
 `/api/v1/purchase/receipts/` (GET, POST), `counts/`, `open-orders/`, `{number}/` (GET, PUT),
 `{number}/post/`, `{number}/cancel/`.
+
+## Inspections
+
+One per posted receipt: `DRAFT → COMPLETED`, result `PASS`, `PARTIAL` or `FAIL`. No stock moves.
+
+### `selectors.get_inspections_ready_for_grn() -> list[dict]`
+
+Completed inspections with accepted goods, oldest first: `inspection_number, receipt_number,
+po_number, supplier_code, inspected_at` and `lines`: `inspection_line_id, receipt_line_id,
+po_line_id, item_ref, sku, qty_accepted` (base unit), `uom, batch`. A later hold decision can
+raise `qty_accepted`, so GRN must track how much of each line it has already taken.
+
+### Writes (`apps.purchase.inspection_services`)
+
+`start_inspection`, `update_inspection`, `complete_inspection`, `resolve_hold`.
+
+- Needs `qc.inspect`; the receiver cannot inspect their own delivery without `qc.inspect_own`.
+- Accepted + rejected + hold must equal the received quantity (purchase unit).
+- Rejected quantity raises the PO line's `qty_rejected`, reopening its balance, and creates a
+  draft `PurchaseReturn`.
+- The receipt's `inspection_status` is `IN_PROGRESS` while anything is on hold, else `DONE`.
+
+### API
+
+`/api/v1/purchase/inspections/` (GET queue, POST start), `counts/`, `{number}/` (GET, PUT),
+`{number}/complete/`, `{number}/resolve-hold/`; parameters under
+`/api/v1/purchase/masters/inspection-parameters/`.

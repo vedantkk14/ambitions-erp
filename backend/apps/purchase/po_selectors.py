@@ -52,7 +52,7 @@ def is_overdue(po) -> bool:
 def on_order_by_item(item_ids) -> dict:
     """`{item pk: quantity}` still expected on approved, sent or part-received orders."""
     balance = ExpressionWrapper(
-        F("stock_qty") - F("qty_received") - F("closed_qty"),
+        F("stock_qty") - F("qty_received") + F("qty_rejected") - F("closed_qty"),
         output_field=DecimalField(max_digits=18, decimal_places=3),
     )
     rows = (
@@ -260,6 +260,7 @@ def detail(po, user) -> dict:
                 "expected_delivery": x.expected_delivery,
                 "late_by_days": x.late_by_days,
                 "qty_received": float(x.qty_received),
+                "qty_rejected": float(x.qty_rejected),
                 "qty_closed": float(x.closed_qty),
                 "qty_balance": float(x.qty_balance),
                 "price_jump": float(price_jump(po, x)),
