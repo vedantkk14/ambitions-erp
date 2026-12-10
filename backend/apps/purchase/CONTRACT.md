@@ -76,6 +76,16 @@ by a public URL. The RFQ sent as PDF, the quote template and each quotation beco
 automatically; only `OTHER` files can be deleted, by their uploader or `document.delete_any`, while
 the parent is editable. `RFQSupplier.attachment` is legacy and no longer written.
 
+## Suppliers and item mapping
+
+`supplier_services` owns writes (`create_supplier`, `update_supplier`, `set_status`, `delete_supplier`,
+`create_mapping`, `update_mapping`, `set_preferred`, `delete_mapping`, `bulk_create`); reads are in
+`supplier_selectors`. Rules: unique TRN and code, a reason for On hold / Blacklisted, one primary
+contact, one preferred supplier per item, no mapping to a blacklisted supplier. A supplier used on an
+RFQ or purchase order cannot be deleted (put it on hold); deleted rows are retired, never removed.
+Reading needs `supplier.view`, writing `supplier.edit` / `mapping.edit`, status `supplier.status`;
+bank details need `supplier.bank` and last prices `price.view`.
+
 ## Still to come
 
 Stage 5 sets `qty_ordered` and the PARTIALLY_ORDERED, ORDERED and CLOSED statuses.

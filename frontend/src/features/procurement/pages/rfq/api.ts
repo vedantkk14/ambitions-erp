@@ -70,7 +70,7 @@ export const rfqApi = {
   },
   overview: (params: ListParams = {}) => call<Overview>(`rfqs/overview/${query({ ...params, status: undefined })}`),
   openLines: () => call<OpenLine[]>("rfqs/pr-lines/"),
-  suppliers: (itemRefs: string[]) => call<SupplierOption[]>(`suppliers/${query({ items: itemRefs.join(",") })}`),
+  suppliers: (itemRefs: string[]) => call<SupplierOption[]>(`rfqs/supplier-options/${query({ items: itemRefs.join(",") })}`),
   create: (body: { pr_line_ids: number[]; title: string; reply_by: string; delivery_location: string; terms: string }) => call<Rfq>("rfqs/", body),
   get: (number: string) => call<Rfq>(one(number)),
   compare: (number: string) => call<Compare>(one(number, "compare/")),

@@ -3,12 +3,12 @@ import { DocListPage, type ListColumn } from "../../components/DocListPage";
 import { KpiStrip } from "../../components/KpiStrip";
 import { StatusChip } from "../../components/StatusChip";
 import { suppliersApi } from "../../api";
-import { suppliersKey } from "../../hooks/queries";
+import { suppliersKey, useLookups } from "../../hooks/queries";
 import { useMe } from "../../hooks/use-me";
 import { useSearchParams } from "../../hooks/use-route";
 import { procurementPath } from "../../routes";
 import { t } from "../../i18n";
-import { itemCategorySchema, supplierStatusSchema, type Supplier } from "../../types";
+import { supplierStatusSchema, type Supplier } from "../../types";
 import { statusLabel } from "./supplier-labels";
 
 const COUNTRIES = ["United Arab Emirates", "China", "India", "Germany"];
@@ -35,6 +35,7 @@ const columns: ListColumn<Supplier>[] = [
 ];
 
 export function SupplierList() {
+  const lookups = useLookups();
   const { can } = useMe();
   const [params, setParams] = useSearchParams();
   const status = params.get("status") ?? "";
@@ -56,7 +57,7 @@ export function SupplierList() {
       )}
       statusTabs={[{ value: "", label: t("common.all") }, ...supplierStatusSchema.options.map((s) => ({ value: s, label: statusLabel(s) }))]}
       filters={[
-        { key: "category", label: t("col.category"), options: itemCategorySchema.options.map((c) => ({ value: c, label: c })) },
+        { key: "category", label: t("col.category"), options: (lookups.data?.categories ?? []).map((c) => ({ value: c, label: c })) },
         { key: "country", label: t("col.country"), options: COUNTRIES.map((c) => ({ value: c, label: c })) },
         { key: "doc_alert", label: t("col.docs"), options: [{ value: "1", label: t("supplier.docsAlertFilter") }] },
       ]}

@@ -7,14 +7,14 @@ import { LineEditor } from "../../components/LineEditor";
 import { StatusChip } from "../../components/StatusChip";
 import { useDebounced } from "../../components/Combobox";
 import { statusLabel } from "./supplier-labels";
-import { useSaveSupplier, useSupplier, useSupplierDuplicates } from "../../hooks/queries";
+import { useLookups, useSaveSupplier, useSupplier, useSupplierDuplicates } from "../../hooks/queries";
 import { useMe } from "../../hooks/use-me";
 import { navigate } from "../../hooks/use-route";
 import { procurementPath } from "../../routes";
 import { daysUntil, formatDate } from "../../lib/format";
 import { t } from "../../i18n";
 import {
-  currencySchema, itemCategorySchema, paymentTermsSchema, supplierDocTypeSchema, supplierFormSchema, supplierStatusSchema,
+  paymentTermsSchema, supplierDocTypeSchema, supplierFormSchema, supplierStatusSchema,
   supplierTypeSchema, type Supplier, type SupplierFormValues, type SupplierPayload,
 } from "../../types";
 
@@ -45,6 +45,7 @@ export function SupplierFormPage({ id }: { id?: string }) {
 function SupplierForm({ id, supplier, onReload }: { id?: string; supplier?: Supplier; onReload: () => Promise<{ data?: Supplier }> }) {
   const { can } = useMe();
   const save = useSaveSupplier(id);
+  const lookups = useLookups();
   const form = useForm<SupplierFormValues, unknown, SupplierPayload>({ resolver: zodResolver(supplierFormSchema), defaultValues: toForm(supplier), mode: "onTouched" });
   const { register, control, watch, formState: { errors } } = form;
 
@@ -90,7 +91,7 @@ function SupplierForm({ id, supplier, onReload }: { id?: string; supplier?: Supp
             <span id="cat-label" className="proc-label">{t("col.categories")}<span aria-hidden="true" className="proc-required">*</span></span>
             <Controller control={control} name="categories" render={({ field }) => (
               <div className="proc-chips">
-                {itemCategorySchema.options.map((c) => {
+                {(lookups.data?.categories ?? []).map((c) => {
                   const on = field.value?.includes(c);
                   return (
                     <label key={c} className={`proc-chip-toggle ${on ? "is-on" : ""}`}>
@@ -113,7 +114,7 @@ function SupplierForm({ id, supplier, onReload }: { id?: string; supplier?: Supp
         </FormSection>
 
         <FormSection title={t("form.commercial")}>
-          <Field label={t("col.currency")} required><select className="proc-select" {...register("currency")}>{opts(currencySchema.options).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></Field>
+          <Field label={t("col.currency")} required><select className="proc-select" {...register("currency")}>{opts((lookups.data?.currencies ?? []).map((c) => c.code)).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></Field>
           <Field label={t("supplier.paymentTerms")} required><select className="proc-select" {...register("paymentTerms")}>{opts(paymentTermsSchema.options).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></Field>
           <Field label={t("supplier.leadTimeDays")} required error={errors.leadTimeDays?.message}><input className="proc-input" type="number" inputMode="numeric" min={0} {...register("leadTimeDays")} /></Field>
         </FormSection>

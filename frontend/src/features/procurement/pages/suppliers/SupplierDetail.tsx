@@ -3,13 +3,13 @@ import { Lock, Pencil, RefreshCcw, Star } from "lucide-react";
 import { Button } from "../../../../components/ui/button";
 import { Modal } from "../../../../components/ui/dialog";
 import { AuditTrail, ConflictBanner, DocDetail, PrintSheet } from "../../components/DocDetail";
-import { Attachments } from "../../components/Attachments";
+import { DocumentsTab } from "../../components/DocumentsTab";
 import { Banner, Field } from "../../components/Field";
 import { StatusChip } from "../../components/StatusChip";
 import { DocAlertChip } from "./SupplierList";
 import { statusLabel } from "./supplier-labels";
 import { isConflict } from "../../api";
-import { useMappingsFor, useSetSupplierStatus, useSupplier, useSupplierAttachments } from "../../hooks/queries";
+import { useMappingsFor, useSetSupplierStatus, useSupplier } from "../../hooks/queries";
 import { useMe } from "../../hooks/use-me";
 import { procurementPath } from "../../routes";
 import { daysUntil, formatDate, formatMoney, formatQty } from "../../lib/format";
@@ -22,7 +22,6 @@ export function SupplierDetail({ id }: { id: string }) {
   const s = q.data;
   const [statusOpen, setStatusOpen] = useState(false);
   const [conflict, setConflict] = useState(false);
-  const files = useSupplierAttachments(id);
   const items = useMappingsFor({ supplier: id, page_size: 100 }, !!s);
 
   const editHref = `#${procurementPath("suppliers", id, "edit")}`;
@@ -80,13 +79,13 @@ export function SupplierDetail({ id }: { id: string }) {
           },
           { value: "bank", label: t("tab.bank"), content: <BankTab s={s} /> },
           {
-            value: "documents", label: t("tab.documents"), count: s.documents.length + s.attachments.length,
+            value: "documents", label: t("tab.documents"), count: s.documents.length,
             content: (
               <div className="space-y-5">
                 <SupplierDocs s={s} />
                 <div>
                   <h3 className="proc-subhead">{t("att.title")}</h3>
-                  <Attachments value={s.attachments} readOnly={!can("supplier.edit")} onAdd={(f) => files.add.mutateAsync(f)} onRemove={(a) => files.remove.mutateAsync(a)} />
+                  <DocumentsTab ownerType="SUPPLIER" ownerId={s.code} canUpload={can("supplier.edit")} />
                 </div>
               </div>
             ),

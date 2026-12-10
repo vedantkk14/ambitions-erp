@@ -135,8 +135,17 @@ class Supplier(BaseModel):
         ON_HOLD = "ON_HOLD", "On hold"
         BLACKLISTED = "BLACKLISTED", "Blacklisted"
 
+    class Kind(models.TextChoices):
+        MANUFACTURER = "Manufacturer"
+        TRADER = "Trader"
+        DISTRIBUTOR = "Distributor"
+        SERVICE = "Service provider"
+
     code = models.CharField(max_length=20, unique=True)
     name = models.CharField(max_length=160)
+    type = models.CharField(max_length=20, choices=Kind.choices, default=Kind.TRADER)
+    # Names of the material types the supplier covers.
+    categories = models.JSONField(default=list, blank=True)
     country = models.CharField(max_length=80, blank=True)
     city = models.CharField(max_length=80, blank=True)
     email = models.EmailField(blank=True)
@@ -145,12 +154,45 @@ class Supplier(BaseModel):
     lead_time_days = models.PositiveIntegerField(default=0)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.ACTIVE)
     status_reason = models.CharField(max_length=255, blank=True)
+    address = models.TextField(blank=True)
+    trn = models.CharField(max_length=20, blank=True)
+    trade_licence_no = models.CharField(max_length=60, blank=True)
+    trade_licence_expiry = models.DateField(null=True, blank=True)
+    # [{id, name, role, email, phone, primary}] and [{id, type, number, expiry, file_name}].
+    contacts = models.JSONField(default=list, blank=True)
+    documents = models.JSONField(default=list, blank=True)
+    # Shown only with the `supplier.bank` permission.
+    bank_name = models.CharField(max_length=120, blank=True)
+    bank_account_name = models.CharField(max_length=120, blank=True)
+    bank_iban = models.CharField(max_length=40, blank=True)
+    bank_swift = models.CharField(max_length=20, blank=True)
 
     class Meta:
         ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["trn"], condition=~models.Q(trn=""), name="purchase_supplier_trn_unique"
+            )
+        ]
 
     def __str__(self):
         return f"{self.code} {self.name}"
+
+
+class SupplierEvent(models.Model):
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name="events")
+    action = models.CharField(max_length=160)
+    note = models.CharField(max_length=500, blank=True)
+    by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name="+"
+    )
+    at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"{self.supplier_id} {self.action}"
 
 
 class ItemSupplier(BaseModel):
@@ -161,8 +203,12 @@ class ItemSupplier(BaseModel):
     supplier_item_code = models.CharField(max_length=60, blank=True)
     purchase_uom = models.CharField(max_length=16)
     conversion = models.DecimalField(max_digits=18, decimal_places=6, default=1)
-    # Minor units of the supplier's currency, per purchase unit.
+    # Minor units of `currency` (the supplier's own when empty), per purchase unit.
     last_price = models.BigIntegerField(null=True, blank=True)
+    currency = models.ForeignKey(
+        Currency, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    valid_till = models.DateField(null=True, blank=True)
     moq = models.DecimalField(max_digits=18, decimal_places=3, null=True, blank=True)
     lead_time_days = models.PositiveIntegerField(null=True, blank=True)
     preferred = models.BooleanField(default=False)
@@ -354,6 +400,7 @@ class Document(BaseModel):
     class Owner(models.TextChoices):
         RFQ = "RFQ", "RFQ"
         PO = "PO", "Purchase order"
+        SUPPLIER = "SUPPLIER", "Supplier"
 
     class Kind(models.TextChoices):
         QUOTATION = "QUOTATION", "Supplier quotation"
@@ -365,7 +412,7 @@ class Document(BaseModel):
     # System-made files; people may not delete them.
     GENERATED = (Kind.RFQ_SENT, Kind.EXCEL_TEMPLATE, Kind.PO_PDF)
 
-    owner_type = models.CharField(max_length=8, choices=Owner.choices)
+    owner_type = models.CharField(max_length=10, choices=Owner.choices)
     owner_ref = models.CharField(max_length=30, db_index=True)
     doc_type = models.CharField(max_length=16, choices=Kind.choices, default=Kind.OTHER)
     file = models.FileField(upload_to=document_path, max_length=255)

@@ -380,5 +380,5 @@ def test_seed_scenario_through_the_api():
     other = client.get(f"{url}?status=SENT").json()["results"][0]
     entries = client.get(f"{url}{other['number']}/").json()["entries"]
     assert sorted(e["status"] for e in entries) == ["EXPIRED", "NO_RESPONSE"]
-    assert client.get(f"{BASE}suppliers/").status_code == 200
+    assert client.get(f"{BASE}rfqs/supplier-options/").status_code == 200
     assert client_with("n@example.com").get(url).status_code == 403

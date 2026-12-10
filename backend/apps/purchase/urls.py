@@ -2,6 +2,7 @@ from django.urls import path
 
 from . import document_views as documents
 from . import rfq_views as rfq
+from . import supplier_views as sup
 from . import views
 
 app_name = "purchase"
@@ -32,7 +33,27 @@ urlpatterns = [
         documents.DocumentDownloadView.as_view(),
         name="document-download",
     ),
-    path("suppliers/", rfq.SupplierListView.as_view(), name="suppliers"),
+    path("rfqs/supplier-options/", rfq.SupplierListView.as_view(), name="rfq-supplier-options"),
+    path("suppliers/", sup.SupplierListView.as_view(), name="suppliers"),
+    path("suppliers/counts/", sup.SupplierCountsView.as_view(), name="supplier-counts"),
+    path("suppliers/duplicates/", sup.SupplierDuplicatesView.as_view(), name="supplier-dupes"),
+    path("suppliers/<str:code>/", sup.SupplierView.as_view(), name="supplier"),
+    path("suppliers/<str:code>/status/", sup.SupplierStatusView.as_view(), name="supplier-status"),
+    path("item-suppliers/", sup.MappingListView.as_view(), name="mappings"),
+    path("item-suppliers/counts/", sup.MappingCountsView.as_view(), name="mapping-counts"),
+    path("item-suppliers/validate/", sup.MappingValidateView.as_view(), name="mapping-validate"),
+    path("item-suppliers/bulk/", sup.MappingBulkView.as_view(), name="mapping-bulk"),
+    path("item-suppliers/lookups/", sup.MappingLookupsView.as_view(), name="mapping-lookups"),
+    path("item-suppliers/<int:pk>/", sup.MappingView.as_view(), name="mapping"),
+    path(
+        "item-suppliers/<int:pk>/preferred/",
+        sup.MappingPreferredView.as_view(),
+        name="mapping-preferred",
+    ),
+    path("catalog-items/", sup.CatalogItemsView.as_view(), name="catalog-items"),
+    path("catalog-items/<str:ref>/", sup.CatalogItemView.as_view(), name="catalog-item"),
+    path("lookups/", sup.LookupsView.as_view(), name="lookups"),
+    path("dashboard/", sup.DashboardView.as_view(), name="dashboard"),
     path("rfqs/", rfq.RFQListView.as_view(), name="rfqs"),
     path("rfqs/overview/", rfq.RFQOverviewView.as_view(), name="rfq-overview"),
     path("rfqs/pr-lines/", rfq.OpenLinesView.as_view(), name="rfq-pr-lines"),

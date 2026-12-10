@@ -5,6 +5,7 @@ from decimal import Decimal
 
 from django.utils import timezone
 
+from apps.catalog.models import MaterialType
 from apps.core.models import Currency
 from apps.inventory import selectors as stock
 
@@ -15,12 +16,12 @@ PVC = "RM-PVC-CMP"
 
 # code, name, country, city, currency, terms, lead days, status
 SUPPLIERS = [
-    ("SUP-0001", "Al Noor Wire Industries LLC", "UAE", "Sharjah", "AED", "Net 60", 5, "ACTIVE"),
+    ("SUP-0001", "Al Noor Wire Industries LLC", "United Arab Emirates", "Sharjah", "AED", "Net 60", 5, "ACTIVE"),  # noqa: E501
     ("SUP-0002", "Ningbo Polymer Compounds", "China", "Ningbo", "USD", "Advance", 30, "ACTIVE"),
     ("SUP-0003", "Malabar Polymers Pvt Ltd", "India", "Kochi", "AED", "LC at sight", 12, "ACTIVE"),
-    ("SUP-0004", "Falcon Fasteners LLC", "UAE", "Ajman", "AED", "Net 30", 3, "ON_HOLD"),
-    ("SUP-0005", "Sahara Scrap & Metals LLC", "UAE", "Sharjah", "AED", "Advance", 2, "BLACKLISTED"),
-    ("SUP-0006", "Gulf Galvanizing Supplies FZE", "UAE", "Jebel Ali", "AED", "Net 30", 5, "ACTIVE"),
+    ("SUP-0004", "Falcon Fasteners LLC", "United Arab Emirates", "Ajman", "AED", "Net 30", 3, "ON_HOLD"),  # noqa: E501
+    ("SUP-0005", "Sahara Scrap & Metals LLC", "United Arab Emirates", "Sharjah", "AED", "Advance", 2, "BLACKLISTED"),  # noqa: E501
+    ("SUP-0006", "Gulf Galvanizing Supplies FZE", "United Arab Emirates", "Jebel Ali", "AED", "Net 30", 5, "ACTIVE"),  # noqa: E501
 ]  # fmt: skip
 
 # item code -> (supplier code, preferred, price per base unit in minor units)
@@ -29,6 +30,63 @@ MAPPINGS = {
     "RM-COIL-CR12": [("SUP-0006", True, None), ("SUP-0005", False, None)],
     "CNS-STRETCH": [("SUP-0004", True, None), ("SUP-0006", False, None)],
 }
+
+
+# code -> (type, material types, trn, contact, bank iban, licence expiry in days, documents)
+DETAIL = {
+    "SUP-0001": ("Manufacturer", ["Galvanized Steel (GI)", "Mild Steel"], "100200300400001", "Omar Haddad", "AE070331234567890123456", 400, [("ISO 9001", 200)]),  # noqa: E501
+    "SUP-0002": ("Manufacturer", ["PVC-coated Steel", "Polypropylene"], "", "Li Wei", "", 300, [("ISO 9001", 20)]),  # noqa: E501
+    "SUP-0003": ("Trader", ["PVC-coated Steel", "HDPE"], "", "Anil Nair", "", 25, [("Mill certificate", -10)]),  # noqa: E501
+    "SUP-0004": ("Distributor", ["Mild Steel"], "100200300400004", "Omar Haddad", "", 500, []),
+    "SUP-0005": ("Trader", ["Mild Steel"], "100200300400005", "Sami Khan", "", -30, []),
+    "SUP-0006": ("Manufacturer", ["Galvanized Steel (GI)"], "100200300400006", "Rashid Al Ali", "", 700, [("ISO 14001", 90)]),  # noqa: E501
+}  # fmt: skip
+
+
+def _fill(supplier):
+    """Details the first seed lacked, for suppliers already in the database."""
+    kind, categories, trn, contact, iban, licence, docs = DETAIL.get(
+        supplier.code, DETAIL["SUP-0001"]
+    )
+    today = timezone.localdate()
+    if supplier.country == "UAE":
+        supplier.country = "United Arab Emirates"
+    if not supplier.categories:
+        known = set(MaterialType.objects.values_list("name", flat=True))
+        supplier.categories = [c for c in categories if c in known] or categories[:1]
+        supplier.type = kind
+        supplier.trn = supplier.trn or trn
+        supplier.address = supplier.address or f"{supplier.city} industrial area"
+        supplier.trade_licence_no = supplier.trade_licence_no or f"TL-{supplier.code[-4:]}"
+        supplier.trade_licence_expiry = today + timedelta(days=licence)
+        supplier.contacts = [
+            {
+                "id": "c1",
+                "name": contact,
+                "role": "Sales",
+                "email": supplier.email,
+                "phone": "+971 4 000 0001",
+                "primary": True,
+            }
+        ]
+        supplier.documents = [
+            {
+                "id": f"d{i + 1}",
+                "type": t,
+                "number": f"{t[:3].upper()}-{i + 1}",
+                "expiry": (today + timedelta(days=d)).isoformat(),
+                "file_name": "",
+            }
+            for i, (t, d) in enumerate(docs)
+        ]
+        supplier.bank_iban = iban
+        supplier.bank_name = "Emirates NBD" if iban else ""
+        supplier.bank_account_name = supplier.name if iban else ""
+    if supplier.status != "ACTIVE" and not supplier.status_reason:
+        supplier.status_reason = (
+            "Quality issues" if supplier.status == "BLACKLISTED" else "Under review"
+        )
+    supplier.save()
 
 
 def _suppliers() -> dict:
@@ -47,6 +105,7 @@ def _suppliers() -> dict:
                 "status": status,
             },
         )
+        _fill(supplier)
         result[code] = supplier
     return result
 
@@ -65,6 +124,9 @@ def _mappings(suppliers, items):
                     "preferred": preferred,
                     "purchase_uom": item.base_uom.symbol,
                     "last_price": price,
+                    "currency": suppliers[code].currency,
+                    "valid_till": timezone.localdate()
+                    + timedelta(days=-5 if code == "SUP-0003" else 120),
                 },
             )
 

@@ -9,13 +9,13 @@ import { ItemPicker } from "../../components/ItemPicker";
 import { SupplierPicker } from "../../components/SupplierPicker";
 import { MoneyInput } from "../../components/MoneyInput";
 import { ApiError, mappingsApi } from "../../api";
-import { useMappingActions } from "../../hooks/queries";
+import { useLookups, useMappingActions } from "../../hooks/queries";
 import { useMe } from "../../hooks/use-me";
 import { navigate } from "../../hooks/use-route";
 import { procurementPath } from "../../routes";
 import { formatMoney } from "../../lib/format";
 import { t, tMsg } from "../../i18n";
-import { currencySchema, mappingFormSchema, uomSchema, type MappingFormValues } from "../../types";
+import { mappingFormSchema, type MappingFormValues } from "../../types";
 
 const schema = z.object({ rows: z.array(mappingFormSchema).min(1, "v.atLeastOne") });
 type In = z.input<typeof schema>;
@@ -30,6 +30,7 @@ const blank = (): MappingFormValues => ({
 export function MappingBulkPage() {
   const { can } = useMe();
   const { bulkCreate } = useMappingActions();
+  const lookups = useLookups();
   const [rowErrors, setRowErrors] = useState<Record<string, string>[]>([]);
   const form = useForm<In, unknown, Out>({ resolver: zodResolver(schema), defaultValues: { rows: [blank(), blank()] } });
   const { control, watch, setValue } = form;
@@ -74,9 +75,9 @@ export function MappingBulkPage() {
                 )} />
               ) },
               { name: "supplierItemCode", label: t("col.supplierItemCode"), width: "120px" },
-              { name: "purchaseUom", label: t("col.purchaseUom"), type: "select", options: uomSchema.options.map((u) => ({ value: u, label: u })), width: "90px" },
+              { name: "purchaseUom", label: t("col.purchaseUom"), type: "select", options: (lookups.data?.uoms ?? []).map((u) => ({ value: u, label: u })), width: "90px" },
               { name: "conversion", label: t("mapping.conv"), type: "number", step: "0.001", width: "90px" },
-              { name: "currency", label: t("col.currency"), type: "select", options: currencySchema.options.map((c) => ({ value: c, label: c })), width: "80px" },
+              { name: "currency", label: t("col.currency"), type: "select", options: (lookups.data?.currencies ?? []).map((c) => ({ value: c.code, label: c.code })), width: "80px" },
               { name: "lastPriceMinor", label: t("col.lastPrice"), width: "120px", hidden: !showPrice, render: (i) => (
                 <Controller control={control} name={`rows.${i}.lastPriceMinor`} render={({ field }) => <MoneyInput value={Number(field.value)} onChange={field.onChange} aria-label={`${t("col.lastPrice")} ${i + 1}`} />} />
               ) },

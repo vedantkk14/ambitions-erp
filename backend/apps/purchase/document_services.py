@@ -63,7 +63,14 @@ def _po_parent(ref):
     )
 
 
-_PARENTS = {Owner.RFQ: _rfq_parent, Owner.PO: _po_parent}
+def _supplier_parent(ref):
+    from .models import Supplier
+
+    found = Supplier.objects.filter(code=ref, is_active=True).first()
+    return Parent("supplier.view", "supplier.edit", True) if found else None
+
+
+_PARENTS = {Owner.RFQ: _rfq_parent, Owner.PO: _po_parent, Owner.SUPPLIER: _supplier_parent}
 
 
 def parent_of(owner_type, owner_ref) -> Parent:
