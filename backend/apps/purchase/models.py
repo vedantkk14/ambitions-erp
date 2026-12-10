@@ -2,6 +2,7 @@
 
 from django.conf import settings
 from django.db import models
+from django.utils.text import get_valid_filename
 
 from apps.catalog.models import Item
 from apps.core.models import BaseModel, Currency, Location
@@ -340,3 +341,44 @@ class RFQEvent(models.Model):
 
     def __str__(self):
         return f"{self.rfq_id} {self.action}"
+
+
+def document_path(instance, filename):
+    """`<owner type>/<document number>/<file name>`; storage keeps clashing names apart."""
+    return f"{instance.owner_type.lower()}/{instance.owner_ref}/{get_valid_filename(filename)}"
+
+
+class Document(BaseModel):
+    """A file attached to a purchase document. Soft-deleted: the file itself is kept."""
+
+    class Owner(models.TextChoices):
+        RFQ = "RFQ", "RFQ"
+        PO = "PO", "Purchase order"
+
+    class Kind(models.TextChoices):
+        QUOTATION = "QUOTATION", "Supplier quotation"
+        RFQ_SENT = "RFQ_SENT", "RFQ as sent"
+        EXCEL_TEMPLATE = "EXCEL_TEMPLATE", "Quote template"
+        PO_PDF = "PO_PDF", "Purchase order PDF"
+        OTHER = "OTHER", "Other"
+
+    # System-made files; people may not delete them.
+    GENERATED = (Kind.RFQ_SENT, Kind.EXCEL_TEMPLATE, Kind.PO_PDF)
+
+    owner_type = models.CharField(max_length=8, choices=Owner.choices)
+    owner_ref = models.CharField(max_length=30, db_index=True)
+    doc_type = models.CharField(max_length=16, choices=Kind.choices, default=Kind.OTHER)
+    file = models.FileField(upload_to=document_path, max_length=255)
+    original_name = models.CharField(max_length=200)
+    content_type = models.CharField(max_length=100, blank=True)
+    size = models.PositiveBigIntegerField(default=0)
+    supplier = models.ForeignKey(
+        Supplier, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+
+    class Meta:
+        ordering = ["-id"]
+        indexes = [models.Index(fields=["owner_type", "owner_ref"])]
+
+    def __str__(self):
+        return f"{self.owner_ref} {self.original_name}"

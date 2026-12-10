@@ -133,6 +133,10 @@ const en = {
   "import.badPrice": "price is not a number", "import.preview": "Preview", "import.valid": "{n} valid", "import.invalid": "{n} with errors",
   "import.line": "Line", "import.ok": "OK", "import.skipNote": "{n} row(s) with errors will be skipped.", "import.allGood": "All rows are valid.",
   "import.importN": "Import {n} rows",
+  "doc.general": "General", "doc.upload": "Add file", "doc.none": "No files yet.", "doc.view": "View {name}", "doc.download": "Download {name}",
+  "doc.deleteTitle": "Delete this file?", "doc.loadFailed": "We couldn't load the files.",
+  "doc.type.QUOTATION": "Quotation", "doc.type.RFQ_SENT": "RFQ as sent", "doc.type.EXCEL_TEMPLATE": "Quote template",
+  "doc.type.PO_PDF": "Purchase order PDF", "doc.type.OTHER": "Other",
 } as const;
 
 export type I18nKey = keyof typeof en;

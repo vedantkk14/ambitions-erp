@@ -13,7 +13,7 @@ from rest_framework.views import APIView
 from apps.core.auth import HasPermission, get_current_user, has_permission
 from apps.core.exceptions import DomainError
 
-from . import rfq_selectors, rfq_services, selectors
+from . import document_services, rfq_selectors, rfq_services, selectors
 from . import rfq_serializers as s
 from .models import RFQ, ItemSupplier, RFQSupplier, Supplier
 from .views import Pagination
@@ -420,9 +420,11 @@ class FileView(RFQBaseView):
         elif kind == "template":
             name = f"{rfq.number}-{supplier.supplier.code}.xlsx"
             content = rfq_services.template_for(rfq, supplier)
-        elif kind == "attachment" and supplier.attachment:
-            with supplier.attachment.open("rb") as handle:
-                name, content = supplier.attachment_name, handle.read()
+        elif kind == "attachment" and (
+            found := document_services.quotation_for(rfq.number, supplier.supplier)
+        ):
+            with found.file.open("rb") as handle:
+                name, content = found.original_name, handle.read()
         else:
             raise DomainError("No such file.", code="not_found", status_code=404)
         return Response(

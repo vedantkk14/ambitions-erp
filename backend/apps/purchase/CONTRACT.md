@@ -65,6 +65,17 @@ The creator and the submitter cannot approve. `purchase_requisition.approve` cov
 `PURCHASE_APPROVAL_LIMIT_AED` (setting, default 50,000) with every line priced;
 `purchase_requisition.approve_unlimited` covers everything.
 
+## Files on purchase documents
+
+`document_services` owns every upload: `save_document(owner_type, owner_ref, doc_type, name, content,
+user=, supplier=, replace=)` stores pdf/xlsx/xls/jpg/png up to 10 MB at
+`<owner type>/<document number>/<file name>`; `documents_for`, `open_document`, `delete_document`
+and `upload_other` are what the API calls. Files are served only by
+`GET /api/v1/purchase/documents/<id>/download/` after the parent's view permission passes, never
+by a public URL. The RFQ sent as PDF, the quote template and each quotation become files
+automatically; only `OTHER` files can be deleted, by their uploader or `document.delete_any`, while
+the parent is editable. `RFQSupplier.attachment` is legacy and no longer written.
+
 ## Still to come
 
 Stage 5 sets `qty_ordered` and the PARTIALLY_ORDERED, ORDERED and CLOSED statuses.

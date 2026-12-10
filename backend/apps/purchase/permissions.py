@@ -13,5 +13,6 @@ PERMISSIONS = [
     ("rfq.create", "Create RFQs and enter quotes"),
     ("rfq.send", "Send RFQs and chase suppliers"),
     ("rfq.select", "Select winning quotes"),
+    ("document.delete_any", "Delete other people's files on purchase documents"),
     ("rfq.select_own_entry", "Select quotes they entered themselves, above the approval limit"),
 ]

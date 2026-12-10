@@ -1,5 +1,6 @@
 from django.urls import path
 
+from . import document_views as documents
 from . import rfq_views as rfq
 from . import views
 
@@ -24,6 +25,13 @@ urlpatterns = [
     path(f"{_one}lock-instead/", views.LockInsteadView.as_view(), name="requisition-lock"),
     path("low-stock/", views.LowStockView.as_view(), name="low-stock"),
     path("items/", views.ItemOptionsView.as_view(), name="items"),
+    path("documents/", documents.DocumentListView.as_view(), name="documents"),
+    path("documents/<int:pk>/", documents.DocumentView.as_view(), name="document"),
+    path(
+        "documents/<int:pk>/download/",
+        documents.DocumentDownloadView.as_view(),
+        name="document-download",
+    ),
     path("suppliers/", rfq.SupplierListView.as_view(), name="suppliers"),
     path("rfqs/", rfq.RFQListView.as_view(), name="rfqs"),
     path("rfqs/overview/", rfq.RFQOverviewView.as_view(), name="rfq-overview"),

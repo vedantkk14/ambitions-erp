@@ -8,7 +8,6 @@ import logging
 from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
-from django.core.files.base import ContentFile
 from django.core.mail import EmailMessage
 from django.db import transaction
 from django.utils import timezone
@@ -19,6 +18,7 @@ from apps.core.models import Currency, Location
 from apps.core.services import next_number
 from apps.inventory import selectors as stock
 
+from . import document_services as docs
 from . import documents
 from .models import (
     RFQ,
@@ -198,15 +198,31 @@ def pdf_for(rfq, entry) -> bytes:
     return documents.build_pdf(f"Request for Quotation {rfq.number}", rows)
 
 
-def _mail(rfq, entry, *, subject, body) -> str:
+def _keep_sent_files(rfq, entry, user) -> tuple[bytes, bytes]:
+    """Build the files a supplier receives and keep them with the RFQ."""
+    pdf, sheet = pdf_for(rfq, entry), template_for(rfq, entry)
+    code = entry.supplier.code
+    docs.save_document(
+        "RFQ", rfq.number, docs.Kind.RFQ_SENT, f"{rfq.number}-{code}.pdf", pdf,
+        user=user, supplier=entry.supplier, replace=True,
+    )  # fmt: skip
+    docs.save_document(
+        "RFQ", rfq.number, docs.Kind.EXCEL_TEMPLATE, f"{rfq.number}-{code}-quote.xlsx", sheet,
+        user=user, supplier=entry.supplier, replace=True,
+    )  # fmt: skip
+    return pdf, sheet
+
+
+def _mail(rfq, entry, *, subject, body, files=None) -> str:
     """Send one supplier mail. Returns a warning when it could not be sent."""
     if not entry.supplier.email:
         return f"{entry.supplier.name} has no email address; download and send the files."
+    pdf, sheet = files or (pdf_for(rfq, entry), template_for(rfq, entry))
     message = EmailMessage(subject, body, to=[entry.supplier.email])
-    message.attach(f"{rfq.number}.pdf", pdf_for(rfq, entry), "application/pdf")
+    message.attach(f"{rfq.number}.pdf", pdf, "application/pdf")
     message.attach(
         f"{rfq.number}-quote.xlsx",
-        template_for(rfq, entry),
+        sheet,
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )
     try:
@@ -247,6 +263,7 @@ def send_rfq(number, supplier_ids, *, version, user=None) -> list[str]:
             entry,
             subject=f"Request for quotation {rfq.number}",
             body=f"Please quote for the attached items by {rfq.reply_by:%d %b %Y}.",
+            files=_keep_sent_files(rfq, entry, user),
         )
         if warning:
             warnings.append(warning)
@@ -348,14 +365,8 @@ def _conversion(line, uom: str, given) -> tuple[str, Decimal]:
 
 
 def _attachment(data) -> tuple[str, bytes]:
-    name, content = data["name"], data["content"]
-    if len(content) > documents.MAX_BYTES:
-        raise _error("The attachment is larger than 5 MB.", "attachment_too_large")
-    if not content:
-        raise _error("The attachment is empty.", "attachment_required")
-    if name.rsplit(".", 1)[-1].lower() not in ("pdf", "xlsx", "xls", "csv", "png", "jpg", "jpeg"):
-        raise _error("Attach a PDF, spreadsheet or image.", "attachment_type")
-    return name, content
+    docs.check_file(data["name"], data["content"])
+    return data["name"], data["content"]
 
 
 @transaction.atomic
@@ -375,7 +386,7 @@ def record_quote(
         raise _error(f"{supplier.name} is blacklisted.", "blacklisted", 409)
     if attachment:
         name, content = _attachment(attachment)
-    elif not entry.attachment:
+    elif docs.quotation_for(rfq.number, supplier) is None:
         raise _error("Attach the supplier's quotation.", "attachment_required")
     if not lines:
         raise _error("Enter at least one line.", "no_lines")
@@ -448,7 +459,10 @@ def record_quote(
     entry.entered_by = user
     if attachment:
         entry.attachment_name = name[:200]
-        entry.attachment.save(name[-80:], ContentFile(content), save=False)
+        docs.save_document(
+            "RFQ", rfq.number, docs.Kind.QUOTATION, name, content,
+            user=user, supplier=supplier, replace=True,
+        )  # fmt: skip
     entry.save(user=user)
     _reset_selections(rfq, changed, user, "Quote changed")
     _event(

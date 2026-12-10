@@ -5,7 +5,9 @@ import { Modal } from "../../../../components/ui/dialog";
 import { isConflict } from "../../api/http";
 import { ConfirmDialog } from "../../components/Dialogs";
 import { AuditTrail, ConflictBanner, DocDetail } from "../../components/DocDetail";
+import { DocumentsTab } from "../../components/DocumentsTab";
 import { Banner } from "../../components/Field";
+import { tokenStore } from "../../../../shared/auth/tokenStore";
 import { daysUntil, formatDate } from "../../lib/format";
 import { procurementPath } from "../../routes";
 import { usePrMutation } from "../requisitions/shared";
@@ -131,7 +133,7 @@ export function RfqDetail({ id }: { id: string }) {
         tabs={rfq ? [
           { value: "suppliers", label: t("rfq.tab.suppliers"), count: rfq.entries.length, content: <div className="space-y-3">{rfq.entries.map((e) => <SupplierCard key={e.id} rfq={rfq} entry={e} run={run} upload={(x) => { target.current = x; input.current?.click(); }} />)}</div> },
           { value: "compare", label: t("rfq.tab.compare"), content: <Comparison rfq={rfq} /> },
-          { value: "chain", label: t("rfq.tab.chain"), content: <Chain rfq={rfq} /> },
+          { value: "chain", label: t("rfq.tab.chain"), content: <div className="space-y-6"><Chain rfq={rfq} /><DocumentsTab ownerType="RFQ" ownerId={rfq.number} canUpload={!!tokenStore.user()?.permissions.includes("rfq.create")} /></div> },
           { value: "activity", label: t("rfq.tab.activity"), content: <AuditTrail entries={[...rfq.events].reverse()} /> },
         ] : []}
       />
