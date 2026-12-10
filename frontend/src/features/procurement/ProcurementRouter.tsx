@@ -12,6 +12,7 @@ import { MappingDetail } from "./pages/mapping/MappingDetail";
 import { MappingFormPage } from "./pages/mapping/MappingForm";
 import { MappingBulkPage } from "./pages/mapping/MappingBulk";
 import { MappingImportPage } from "./pages/mapping/MappingImport";
+import { PendingPurchase } from "../inventory/pages/PendingPurchase";
 import { t } from "./i18n";
 import "./procurement.css";
 
@@ -37,6 +38,8 @@ export function ProcurementRouter() {
       : a === "import" ? <MappingImportPage />
       : b === "edit" ? <MappingFormPage key={a} id={a} />
       : <MappingDetail id={a} />;
+  } else if (slug === "pending-purchase") {
+    page = <PendingPurchase />;
   } else {
     page = <PlaceholderPage title={t("errors.notFound")} />;
   }

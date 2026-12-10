@@ -5,48 +5,87 @@
 import { ApiError, devFlags, matches, nowIso, order, paginate, respond, uid, type ListParams } from "../../procurement/api/http";
 import { serverCan, serverUserName } from "../../procurement/api";
 import { importHistory, items } from "./seed";
-import { itemValueFils, stockStatus, totalValueFils } from "../lib/inventory";
+import { stockStatus } from "../lib/inventory";
 import type { ExistingItem } from "../lib/inventory";
+import { balanceKey } from "../lib/inventory";
+import { round3 } from "../lib/ledger";
+import * as stock from "../services";
 import type { Paginated } from "../../procurement/types";
-import type { ImportCommitRow, ImportMode, ImportRecord, InventoryItem, InventorySummary } from "../types";
+import type { ImportCommitRow, ImportRecord, InventoryItem, InventorySummary, ItemMaster, LedgerRow, LocationCode, StockMovement } from "../types";
 import { LOCATIONS } from "../types";
 
 export type { ListParams };
 
-type StoredItem = (typeof items)[number];
-
-function present(s: StoredItem): InventoryItem {
-  const qty = Math.round(s.stock.reduce((a, b) => a + b.qty, 0) * 1000) / 1000;
-  const primary = [...s.stock].sort((a, b) => b.qty - a.qty)[0]?.location ?? "WH-A";
+/** `location` scopes the quantities; status always reflects the item as a whole. */
+function present(item: ItemMaster, movements: StockMovement[], location?: LocationCode): InventoryItem {
+  const balances = stock.getBalances(item.id);
+  const summary = stock.getStockSummary(item.id, location);
   const showValue = serverCan("inventory.value");
+  const byLocation = new Map<LocationCode, number>();
+  for (const b of balances) byLocation.set(b.location, (byLocation.get(b.location) ?? 0) + b.qty);
   return {
-    ...s,
-    qty,
-    location: primary,
-    status: stockStatus(qty, s.reorderLevel),
-    unitCostFils: showValue ? s.unitCostFils : null,
-    valueFils: showValue ? itemValueFils(qty, s.unitCostFils ?? 0) : null,
+    ...item,
+    // With no stock anywhere, show where the item last moved.
+    location: location ?? [...byLocation].sort((a, b) => b[1] - a[1])[0]?.[0] ?? movements.filter((m) => m.itemId === item.id).at(-1)?.locationId ?? "WH-A",
+    stock: balances,
+    onHand: summary.onHand, locked: summary.locked, inInspection: summary.inInspection,
+    available: summary.available, onOrder: summary.onOrder,
+    status: stockStatus(location ? stock.getAvailable(item.id) : summary.available, item.reorderLevel),
+    unitCostFils: showValue ? Math.round(stock.getAverageCost(item.id)) : null,
+    valueFils: showValue ? summary.value : null,
+    updatedAt: movements.reduce((latest, m) => (m.itemId === item.id && m.createdAt > latest ? m.createdAt : latest), ""),
   };
 }
+
+const presentAll = (location?: LocationCode) => {
+  const movements = stock.getMovements();
+  return items.map((i) => present(i, movements, location));
+};
 
 function filtered(params: ListParams) {
   // `import=<id>` limits the list to the SKUs touched by that import ("View in Inventory").
   const fromImport = params.import ? importHistory.find((h) => h.id === params.import)?.skus ?? [] : null;
   const skus = fromImport ? new Set(fromImport.map((x) => x.toLowerCase())) : null;
-  return items.map(present).filter((i) =>
+  const location = (params.location || undefined) as LocationCode | undefined;
+  return presentAll(location).filter((i) =>
     matches(params.search, i.sku, i.name, i.spec) &&
     (!params.type || i.type === params.type) &&
-    (!params.location || i.stock.some((s) => s.location === params.location)) &&
+    (!location || i.stock.some((s) => s.location === location)) &&
     (!params.status || i.status === params.status) &&
-    (!params.incoming || i.incomingQty > 0) &&
+    (!params.inspection || i.inInspection > 0) &&
     (!skus || skus.has(i.sku.toLowerCase())),
   );
 }
 
+/** Ledger rows, newest first. A running balance needs one item (and, on the ledger page, one location). */
+function ledgerRows(params: ListParams, itemCard = false): LedgerRow[] {
+  const showValue = serverCan("inventory.value");
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const withBalance = !!params.item && (itemCard || !!params.location);
+  let running = 0;
+  const rows = stock.getMovements()
+    .filter((m) => (!params.item || m.itemId === params.item) && (!params.location || m.locationId === params.location))
+    .map<LedgerRow>((m) => {
+      const item = byId.get(m.itemId)!;
+      running = round3(running + m.qty);
+      return { ...m, sku: item.sku, name: item.name, uom: item.uom, unitCost: showValue ? m.unitCost : null, balance: withBalance ? running : null };
+    });
+  const dubaiDay = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Dubai" });
+  // Type, date and search filters hide rows but never change the balance.
+  return rows.filter((r) =>
+    (!params.type || r.type === params.type) &&
+    (!params.from || dubaiDay(r.createdAt) >= String(params.from)) &&
+    (!params.to || dubaiDay(r.createdAt) <= String(params.to)) &&
+    matches(params.search, r.sourceDoc.id, r.sourceDoc.type, r.sku, r.name, r.batch),
+  ).reverse();
+}
+
+const guard = () => { if (devFlags.failLists) throw new ApiError(500, "errors.server"); };
+
 export const inventoryApi = {
   list: (params: ListParams = {}): Promise<Paginated<InventoryItem>> =>
     respond(() => {
-      if (devFlags.failLists) throw new ApiError(500, "errors.server");
+      guard();
       return paginate(order(filtered(params), params.ordering ?? "sku"), params, "inventory/items");
     }),
   /** Counts per type for the current non-type filters (tab badges). */
@@ -59,72 +98,74 @@ export const inventoryApi = {
     }),
   summary: (): Promise<InventorySummary> =>
     respond(() => {
-      if (devFlags.failLists) throw new ApiError(500, "errors.server");
-      const all = items.map(present);
+      guard();
+      const all = presentAll();
       return {
-        valueFils: serverCan("inventory.value") ? totalValueFils(items.map((i) => ({ qty: i.stock.reduce((a, b) => a + b.qty, 0), unitCostFils: i.unitCostFils ?? 0 }))) : null,
-        locations: new Set(items.flatMap((i) => i.stock.map((s) => s.location))).size,
+        valueFils: serverCan("inventory.value") ? all.reduce((sum, i) => sum + (i.valueFils ?? 0), 0) : null,
+        locations: new Set(all.flatMap((i) => i.stock.map((s) => s.location))).size,
         low: all.filter((i) => i.status === "low").length,
         out: all.filter((i) => i.status === "out").length,
-        check: all.filter((i) => i.status === "check").length,
-        inbound: all.filter((i) => i.incomingQty > 0).length,
+        inInspection: all.filter((i) => i.inInspection > 0).length,
         total: all.length,
         lastUpdated: all.map((i) => i.updatedAt).sort().at(-1) ?? null,
       };
     }),
   get: (id: string) =>
     respond(() => {
-      const s = items.find((i) => i.id === id);
-      if (!s) throw new ApiError(404, "errors.notFound");
-      return present(s);
+      const item = items.find((i) => i.id === id);
+      if (!item) throw new ApiError(404, "errors.notFound");
+      return present(item, stock.getMovements());
     }),
-  /** Current stock keyed for import review (SKU lower-cased). Requires import permission. */
+  itemOptions: () => respond(() => items.map((i) => ({ value: i.id, label: `${i.sku} · ${i.name}` }))),
+  /** Current balances for import review (SKU lower-cased). Requires import permission. */
   lookup: () =>
     respond(() => {
       if (!serverCan("inventory.import")) throw new ApiError(403, "errors.forbidden");
       return items.map<ExistingItem>((i) => ({
-        sku: i.sku, uom: i.uom, unitCostFils: i.unitCostFils ?? 0,
-        qty: i.stock.reduce((a, b) => a + b.qty, 0),
-        byLocation: Object.fromEntries(i.stock.map((s) => [s.location, s.qty])),
+        sku: i.sku, name: i.name, uom: i.uom, batchTracked: i.batchTracked, unitCostFils: Math.round(stock.getAverageCost(i.id)),
+        balances: Object.fromEntries(stock.getBalances(i.id).map((b) => [balanceKey(b.location, b.batch), b.qty])),
+        locked: Object.fromEntries(stock.getBalances(i.id).map((b) => [balanceKey(b.location, b.batch), stock.getLockedOnLot(i.id, b.location, b.batch)])),
       }));
     }),
+};
+
+export const ledgerApi = {
+  list: (params: ListParams = {}): Promise<Paginated<LedgerRow>> =>
+    respond(() => {
+      guard();
+      return paginate(ledgerRows(params), params, "inventory/movements");
+    }),
+  stockCard: (itemId: string) => respond(() => { guard(); return ledgerRows({ item: itemId }, true); }),
 };
 
 export const importsApi = {
   list: () => respond(() => importHistory),
   findDuplicate: (fileName: string, size: number) =>
     respond(() => importHistory.find((h) => h.fileName === fileName && h.size === size) ?? null),
-  /** Applies valid rows: each row sets the qty at its location; new SKUs are created. */
-  commit: (input: { fileName: string; size: number; mode: ImportMode; rows: ImportCommitRow[]; failed: number; originalUrl?: string; errorCsv?: string }) =>
+  /** Each row is a counted quantity; the difference is posted as an OPENING movement. All or nothing. */
+  commit: (input: { fileName: string; size: number; rows: ImportCommitRow[]; failed: number; originalUrl?: string; errorCsv?: string }) =>
     respond(() => {
       if (!serverCan("inventory.import")) throw new ApiError(403, "errors.forbidden");
-      const at = nowIso();
-      for (const r of input.rows) {
-        const existing = items.find((i) => i.sku.toLowerCase() === r.sku.toLowerCase());
-        if (existing) {
-          const slot = existing.stock.find((s) => s.location === r.location);
-          if (slot) slot.qty = r.qty; else existing.stock.push({ location: r.location, qty: r.qty });
-          if (input.mode !== "qty_only") {
-            existing.name = r.name || existing.name;
-            if (r.spec) existing.spec = r.spec;
-            if (r.type) existing.type = r.type;
-            if (r.unitCostFils != null) existing.unitCostFils = r.unitCostFils;
-            if (r.reorderLevel != null) existing.reorderLevel = r.reorderLevel;
-          }
-          existing.updatedAt = at;
-        } else {
-          items.push({
-            id: uid("inv"), sku: r.sku, name: r.name, type: r.type ?? "RM", spec: r.spec, uom: r.uom,
-            unitCostFils: r.unitCostFils ?? 0, reorderLevel: r.reorderLevel, stock: [{ location: r.location, qty: r.qty }],
-            incomingQty: 0, updatedAt: at,
-          });
-        }
-      }
+      const id = uid("imp");
+      const user = serverUserName();
+      const movements = input.rows.flatMap((r, line) => {
+        const item = items.find((i) => i.sku.toLowerCase() === r.sku.toLowerCase());
+        if (!item) throw new ApiError(400, `Unknown item ${r.sku}.`);
+        // Batches match case-insensitively; keep the spelling already on the books.
+        const existing = stock.getBalances(item.id).find((b) => b.location === r.location && b.batch.toLowerCase() === r.batch.toLowerCase());
+        const batch = existing?.batch ?? r.batch;
+        const delta = round3(r.qty - (existing?.qty ?? 0));
+        return delta === 0 ? [] : [{
+          itemId: item.id, locationId: r.location, batch, qty: delta, unitCost: r.unitCostFils ?? undefined,
+          type: "OPENING" as const, sourceDoc: { type: "IMPORT", id, lineId: String(line + 1) }, createdBy: user,
+        }];
+      });
+      stock.postMovements(movements);
       const ok = input.rows.length;
       const record: ImportRecord = {
-        id: uid("imp"), at, fileName: input.fileName, size: input.size, user: serverUserName(), mode: input.mode,
+        id, at: nowIso(), fileName: input.fileName, size: input.size, user,
         ok, failed: input.failed, status: ok === 0 ? "Failed" : input.failed ? "Partial" : "Completed",
-        originalUrl: input.originalUrl, errorCsv: input.errorCsv, skus: input.rows.map((r) => r.sku),
+        originalUrl: input.originalUrl, errorCsv: input.errorCsv, skus: [...new Set(input.rows.map((r) => r.sku))],
       };
       importHistory.unshift(record);
       return record;

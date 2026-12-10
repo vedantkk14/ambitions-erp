@@ -2,7 +2,7 @@ import {
   LayoutDashboard, Handshake, ShoppingCart, Warehouse, Factory, Database,
   Inbox, MessageSquare, FileText, ClipboardList, Boxes, Upload,
   LayoutGrid, Tags, Thermometer, Ruler, ListChecks, BriefcaseBusiness,
-  ListTodo, Wrench, Globe, Map as MapIcon, Banknote, MapPin, Megaphone } from "lucide-react";
+  ListTodo, Wrench, Globe, Map as MapIcon, Banknote, MapPin, Megaphone, History, Lock } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { PROCUREMENT_PAGES } from "../../features/procurement/routes";
 import { t } from "../../features/procurement/i18n";
@@ -24,6 +24,9 @@ export const navigationGroups: NavigationGroup[] = [
   }] },
   { label: "Inventory", icon: Warehouse, sections: [{ items: [
     { label: "Inventory Overview", path: "inventory/overview", icon: Boxes },
+    { label: "Stock Ledger", path: "inventory/ledger", icon: History },
+    { label: "Stock Locks", path: "inventory/locks", icon: Lock },
+    { label: "Material Requests (temp)", path: "inventory/material-requests", icon: ListChecks },
     { label: "Import Inventory", path: "inventory/import", icon: Upload },
   ] }] },
   { label: "Production", icon: Factory, sections: [{ items: [

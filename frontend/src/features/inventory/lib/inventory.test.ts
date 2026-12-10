@@ -49,56 +49,45 @@ describe("cleanNumber", () => {
 
 describe("autoMap", () => {
   it("matches headers case/space-insensitively and once per column", () => {
-    const m = autoMap(["Item Code", "Material Name", "QTY", "Unit", "Warehouse", "Unit Cost", "Notes"]);
-    expect(m).toMatchObject({ sku: 0, name: 1, qty: 2, uom: 3, location: 4, unitCost: 5, spec: null });
+    const m = autoMap(["Item Code", "QTY", "Unit", "Warehouse", "Heat No", "Unit Cost", "Notes"]);
+    expect(m).toMatchObject({ sku: 0, qty: 1, uom: 2, location: 3, batch: 4, unitCost: 5 });
     expect(missingRequired(m)).toEqual([]);
-    expect(missingRequired(autoMap(["sku"]))).toEqual(["name", "qty", "uom", "location"]);
+    expect(missingRequired(autoMap(["sku"]))).toEqual(["qty", "uom", "location"]);
   });
 });
 
 describe("buildReview", () => {
-  const existing = new Map<string, ExistingItem>([["rm-001", { sku: "RM-001", qty: 100, uom: "kg", unitCostFils: 500 }]]);
-  const mapping = autoMap(["sku", "material", "qty", "uom", "location", "type", "spec", "unit cost"]);
-  const row = (o: Partial<Record<string, unknown>>) =>
-    [o.sku ?? "RM-002", o.name ?? "Wire", o.qty ?? "10", o.uom ?? "kg", o.location ?? "WH-A", o.type ?? "RM", o.spec ?? "2mm", o.cost ?? "5"];
+  const existing = new Map<string, ExistingItem>([
+    ["rm-001", { sku: "RM-001", name: "Wire", uom: "kg", batchTracked: true, unitCostFils: 500, balances: { "WH-A|h1": 100 } }],
+    ["cn-001", { sku: "CN-001", name: "Flux", uom: "kg", batchTracked: false, unitCostFils: 200, balances: {} }],
+  ]);
+  const mapping = autoMap(["sku", "qty", "uom", "location", "batch", "unit cost"]);
+  const row = (o: Partial<Record<string, unknown>>) => [o.sku ?? "RM-001", o.qty ?? "120", o.uom ?? "kg", o.location ?? "WH-A", o.batch ?? "H1", o.cost ?? "5"];
+  const codes = (o: Partial<Record<string, unknown>>) => buildReview([row(o)], mapping, existing)[0].errors.map((e) => e.code);
 
-  it("classifies new and update rows (SKU case-insensitive)", () => {
-    const r = buildReview([row({}), row({ sku: "rm-001", qty: "120" })], mapping, "upsert", existing);
-    expect(r.map((x) => x.kind)).toEqual(["new", "update"]);
-    expect(r[1]).toMatchObject({ sku: "RM-001", oldQty: 100, qty: 120 });
+  it("classifies new and existing balances", () => {
+    const r = buildReview([row({ sku: "rm-001" }), row({ batch: "H2" })], mapping, existing);
+    expect(r[0]).toMatchObject({ kind: "update", sku: "RM-001", oldQty: 100, qty: 120 });
+    expect(r[1].kind).toBe("new");
   });
-  it("flags errors that skip the row", () => {
-    const r = buildReview([
-      row({ qty: "abc" }), row({ sku: "", qty: "-1" }), row({ sku: "X1", uom: "bags" }), row({ sku: "X2", location: "Mars" }),
-      row({ sku: "X3", type: "Gadget" }), row({ sku: "D1" }), row({ sku: "d1 " }),
-    ], mapping, "upsert", existing);
-    expect(r[0].errors.map((e) => e.code)).toContain("qtyNaN");
-    expect(r[1].errors.map((e) => e.code)).toEqual(expect.arrayContaining(["missing", "qtyNegative"]));
-    expect(r[2].errors[0].code).toBe("unknownUom");
-    expect(r[3].errors[0].code).toBe("unknownLocation");
-    expect(r[4].errors[0].code).toBe("unknownType");
-    expect(r[5].errors[0].code).toBe("dupSku");
-    expect(r[6].errors[0].code).toBe("dupSku");
+  it("rejects unknown item, UOM, location, bad qty and missing batch", () => {
+    expect(codes({ sku: "NOPE" })).toContain("notFound");
+    expect(codes({ uom: "bags" })).toContain("unknownUom");
+    expect(codes({ uom: "pcs" })).toContain("uomMismatch");
+    expect(codes({ location: "Mars" })).toContain("unknownLocation");
+    expect(codes({ qty: "-1" })).toContain("qtyNegative");
+    expect(codes({ qty: "abc" })).toContain("qtyNaN");
+    expect(codes({ batch: " " })).toContain("batchRequired");
+    expect(codes({ sku: "CN-001", batch: " " })).toEqual([]);
   });
-  it("enforces import modes", () => {
-    expect(buildReview([row({ sku: "NEW-9" })], mapping, "qty_only", existing)[0].errors[0].code).toBe("notFound");
-    expect(buildReview([row({ sku: "RM-001" })], mapping, "add_only", existing)[0].errors[0].code).toBe("exists");
-  });
-  it("compares against the qty at the row's location", () => {
-    const multi = new Map<string, ExistingItem>([["rm-001", { sku: "RM-001", qty: 150, uom: "kg", unitCostFils: 500, byLocation: { "WH-A": 100, YARD: 50 } }]]);
-    const [r] = buildReview([row({ sku: "RM-001", location: "yard", qty: "60" })], mapping, "upsert", multi);
-    expect(r).toMatchObject({ kind: "update", location: "YARD", oldQty: 50, qty: 60 });
-    expect(valueImpactFils([r], multi)).toBe(5000);
-  });
-  it("adds warnings without skipping", () => {
-    const [r] = buildReview([row({ sku: "RM-001", qty: "10", cost: "", spec: "" })], mapping, "upsert", existing);
-    expect(r.kind).toBe("update");
-    expect(r.warnings.map((w) => w.code)).toEqual(["bigChange", "noCost", "noSpec"]);
+  it("flags only true duplicates (item + location + batch)", () => {
+    const r = buildReview([row({}), row({ sku: "rm-001", batch: "h1" }), row({ batch: "H9" })], mapping, existing);
+    expect(r.map((x) => x.errors.map((e) => e.code))).toEqual([["dupRow"], ["dupRow"], []]);
   });
   it("summarises and computes value impact", () => {
-    const r = buildReview([row({}), row({ sku: "RM-001", qty: "120", cost: "" }), row({ qty: "x", sku: "B" })], mapping, "upsert", existing);
+    const r = buildReview([row({}), row({ batch: "H2", qty: "10", cost: "" }), row({ qty: "x" , batch: "H3" })], mapping, existing);
     expect(reviewSummary(r)).toEqual({ total: 3, new: 1, update: 1, errors: 1, warnings: 1 });
-    // new 10 × 5.00 = 5000; update (120 − 100) × 5.00 = 10000
+    // (120 − 100) × 500 + 10 × 500 (average)
     expect(valueImpactFils(r, existing)).toBe(15000);
   });
 });
