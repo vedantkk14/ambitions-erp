@@ -548,9 +548,8 @@ function SalesOrderEditor({
               {customer && (
                 <div className="space-y-3 sm:col-span-2">
                   <dl className="grid gap-x-6 gap-y-1 rounded-2xl bg-muted/60 px-4 py-3 text-xs sm:grid-cols-2">
-                    <div className="flex gap-2"><dt className="text-muted-foreground">TRN</dt><dd className="font-medium">{customer.trn ?? "Not on file"}</dd></div>
                     <div className="flex gap-2"><dt className="text-muted-foreground">Type</dt><dd className="font-medium">{customer.type === "government" ? "Government" : "Private"}</dd></div>
-                    <div className="flex gap-2"><dt className="text-muted-foreground">Credit limit</dt><dd className="q-amount font-medium">{money(customer.creditLimit, "AED")}</dd></div>
+                    <div className="flex gap-2"><dt className="text-muted-foreground">Credit limit</dt><dd className="q-amount font-medium">{customer.creditLimit > 0 ? money(customer.creditLimit, "AED") : "Not set"}</dd></div>
                     <div className="flex gap-2"><dt className="text-muted-foreground">Outstanding</dt><dd className="q-amount font-medium">{money(customer.outstanding, "AED")}</dd></div>
                     {customer.overdue > 0 && (
                       <div className="flex gap-2"><dt className="text-muted-foreground">Overdue</dt><dd className="q-amount font-medium text-accent">{money(customer.overdue, "AED")}</dd></div>
@@ -561,7 +560,6 @@ function SalesOrderEditor({
                       You can save a draft, but confirming is blocked until accounts releases the customer.
                     </Banner>
                   )}
-                  {!customer.trn && <Banner title="This customer has no TRN on file.">Check it before a tax invoice is issued.</Banner>}
                   {credit?.hold && !amending && (
                     <Banner tone="warning" title="Confirming will put this order on credit hold.">
                       {credit.reasons.join(" ")} Finance has to release it before production and dispatch.

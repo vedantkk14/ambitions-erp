@@ -50,7 +50,7 @@ export const contactSchema = z.object({
 export const customerSchema = z.object({
   id: z.string(),
   name: z.string(),
-  country: z.enum(["UAE", "KSA", "Oman"]),
+  country: z.string(),
   city: z.string(),
   trn: z.string().nullable(),
   paymentTerms: z.string(),
@@ -120,6 +120,7 @@ export const quotationFieldsSchema = z.object({
   projectName: z.string().trim(),
   siteLocation: z.string().trim(),
   enquiryRef: z.string().trim(),
+  enquiryId: z.number().nullish(),
   sectorId: z.number().nullish(),
   jobTypeId: z.number().nullish(),
   scopeOfWorkId: z.number().nullish(),

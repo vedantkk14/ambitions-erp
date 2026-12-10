@@ -6,8 +6,9 @@ Masters here follow `core.LookupBase`. Any FK to them must use on_delete=PROTECT
 
 from django.core.validators import RegexValidator
 from django.db import models
+from django.utils import timezone
 
-from apps.core.models import LookupBase, TimeStampedModel
+from apps.core.models import Country, LookupBase, TimeStampedModel
 
 
 class EnquiryStatus(LookupBase):
@@ -45,6 +46,10 @@ class ScopeOfWork(LookupBase):
 
 class JobType(LookupBase):
     pass
+
+
+class EnquirySource(LookupBase):
+    """Where a client enquiry came from (website, referral, walk-in...)."""
 
 
 class Customer(TimeStampedModel):
@@ -111,6 +116,9 @@ class Quotation(TimeStampedModel):
     project_name = models.CharField(max_length=200, blank=True)
     site_location = models.CharField(max_length=200, blank=True)
     enquiry_ref = models.CharField(max_length=60, blank=True)
+    enquiry = models.ForeignKey(
+        "Enquiry", on_delete=models.PROTECT, null=True, blank=True, related_name="quotations"
+    )
     sector = models.ForeignKey(
         EnquirySector, on_delete=models.PROTECT, null=True, blank=True, related_name="quotations"
     )
@@ -201,3 +209,36 @@ class QuotationActivity(models.Model):
 
     def __str__(self):
         return self.action
+
+
+class Enquiry(TimeStampedModel):
+    """A client's first request, before it becomes a customer and quotation."""
+
+    number = models.CharField(max_length=20, unique=True)
+    name = models.CharField(max_length=120)
+    # PROTECT keeps a country (and its dialling code) from vanishing under saved numbers.
+    mobile_country = models.ForeignKey(Country, on_delete=models.PROTECT, related_name="+")
+    mobile = models.CharField(max_length=15, help_text="National number, digits only.")
+    email = models.EmailField(blank=True)
+    source = models.ForeignKey(EnquirySource, on_delete=models.PROTECT, related_name="enquiries")
+    requirements = models.TextField(blank=True, max_length=500)
+    status = models.ForeignKey(EnquiryStatus, on_delete=models.PROTECT, related_name="enquiries")
+    follow_up_at = models.DateTimeField(null=True, blank=True)
+    # Set when the enquiry reaches a Won or Lost status, cleared if it is reopened.
+    closed_at = models.DateTimeField(null=True, blank=True)
+    # TODO(auth): replace the two string ids with user FKs when login exists.
+    customer = models.ForeignKey(
+        "Customer", on_delete=models.PROTECT, null=True, blank=True, related_name="enquiries"
+    )
+    assigned_to = models.CharField(max_length=40, blank=True)
+    created_by = models.CharField(max_length=40)
+    last_activity_at = models.DateTimeField(default=timezone.now)
+    version = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        verbose_name_plural = "enquiries"
+        indexes = [models.Index(fields=["mobile_country", "mobile"])]
+
+    def __str__(self):
+        return f"{self.number} {self.name}"

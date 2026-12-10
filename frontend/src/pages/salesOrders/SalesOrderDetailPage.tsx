@@ -102,6 +102,20 @@ function OrderView({ order, lookups }: { order: SalesOrder; lookups: SalesOrderL
   const canReleaseRole = session.can("salesOrder.release_credit_hold");
   const blocked = dispatchBlockReason(order.status);
   const openDispatch = () => replaceQuery({ newDispatch: order.id });
+  // Once planned dispatches already cover every unshipped quantity there is nothing left to plan,
+  // so "Create dispatch" goes away until a dispatch is cancelled or the order changes.
+  const orderDispatches = useDispatchList({ status: "all", warehouse: "", from: "", to: "", orderId: order.id });
+  const fullyPlanned =
+    !!orderDispatches.data &&
+    order.lines.length > 0 &&
+    order.lines.every((line) => {
+      const planned = orderDispatches.data!
+        .filter((d) => d.status === "planned")
+        .flatMap((d) => d.lines)
+        .filter((l) => l.soLineId === line.id)
+        .reduce((sum, l) => sum + l.qty, 0);
+      return line.qty - line.dispatched - planned < 0.0005;
+    });
 
   const run = (kind: ServerSalesOrderAction, note?: string) =>
     action.mutate(
@@ -131,6 +145,7 @@ function OrderView({ order, lookups }: { order: SalesOrder; lookups: SalesOrderL
 
   const all: ActionButton[] = [];
   const add = (key: SalesOrderAction, label: string, icon: typeof CheckCircle2, onClick: () => void) => {
+    if (key === "create_dispatch" && fullyPlanned) return;
     if (actions.has(key)) all.push({ key, label, icon, onClick });
   };
   add("confirm", "Confirm order", CheckCircle2, () => run("confirm"));
@@ -153,7 +168,7 @@ function OrderView({ order, lookups }: { order: SalesOrder; lookups: SalesOrderL
   };
   const primary = all.find((a) => primaryKey[order.status]?.includes(a.key));
   const menu = all.filter((a) => a !== primary);
-  const showBlockedDispatch = session.can("salesOrder.create") && !!blocked && !terminalOrderStatuses.includes(order.status) && order.status !== "dispatched";
+  const showBlockedDispatch = !fullyPlanned && session.can("salesOrder.create") && !!blocked && !terminalOrderStatuses.includes(order.status) && order.status !== "dispatched";
 
   const dispatchedPctTotal = order.lines.length ? (order.lines.reduce((s, l) => s + Math.min(l.dispatched, l.qty), 0) / order.lines.reduce((s, l) => s + l.qty, 0)) * 100 : 0;
 
@@ -319,7 +334,7 @@ function OrderView({ order, lookups }: { order: SalesOrder; lookups: SalesOrderL
               <FulfilmentTab order={order} />
             </Tabs.Content>
             <Tabs.Content value="dispatches" className="mt-5 outline-none">
-              <DispatchesTab order={order} canCreate={actions.has("create_dispatch")} blocked={session.can("salesOrder.create") ? blocked : "Your role can't create dispatches."} onCreate={openDispatch} />
+              <DispatchesTab order={order} canCreate={actions.has("create_dispatch") && !fullyPlanned} blocked={session.can("salesOrder.create") ? (fullyPlanned ? ALL_PLANNED : blocked) : "Your role can't create dispatches."} onCreate={openDispatch} />
             </Tabs.Content>
             <Tabs.Content value="invoices" className="mt-5 space-y-5 outline-none">
               <InvoicesTab order={order} />
@@ -458,6 +473,8 @@ function DocRow({ icon: Icon, name, detail, onOpen }: { icon: typeof FileText; n
   );
 }
 
+const ALL_PLANNED = "Every remaining quantity is already on a planned dispatch.";
+
 function CreateDispatchButton({ canCreate, blocked, onCreate }: { canCreate: boolean; blocked: string | null; onCreate: () => void }) {
   if (canCreate)
     return (
@@ -482,7 +499,11 @@ function DispatchesTab({ order, canCreate, blocked, onCreate }: { order: SalesOr
     <section className="dashboard-card" aria-labelledby="so-ds-title">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 id="so-ds-title" className="text-sm font-semibold">Dispatches</h2>
-        <CreateDispatchButton canCreate={canCreate} blocked={blocked} onCreate={onCreate} />
+        {blocked === ALL_PLANNED ? (
+          <p className="text-xs text-muted-foreground">{ALL_PLANNED}</p>
+        ) : (
+          <CreateDispatchButton canCreate={canCreate} blocked={blocked} onCreate={onCreate} />
+        )}
       </div>
       {list.isPending ? (
         <div className="grid gap-3 sm:grid-cols-2" role="status" aria-label="Loading dispatches">

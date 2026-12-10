@@ -14,6 +14,10 @@ const states = (code: string, id: number, list: string[]) =>
   list.map((name) => r(`${code}-${name.replaceAll(" ", "-")}`, name, { country: id, default: name === "DUBAI" }));
 
 export const masterSeed: Record<MasterKey, Row[]> = {
+  "enquiry-sources": [
+    r("WEBSITE", "Website", { default: true }), r("REFERRAL", "Referral"), r("INSTAGRAM", "Instagram"), r("FACEBOOK", "Facebook"),
+    r("GOOGLE_ADS", "Google Ads"), r("WALK_IN", "Walk-in"), r("COLD_CALL", "Cold call"), r("EVENT", "Event"), r("OTHER", "Other"),
+  ],
   currencies: [
     aed("AED", "UNITED ARAB EMIRATES DIRHAM", "د.إ", "1.000000", { default: true, system: true }),
     aed("SAR", "SAUDI RIYAL", "﷼", "0.979333"), aed("NGN", "NIGERIAN NAIRA", "₦", "0.002693"),

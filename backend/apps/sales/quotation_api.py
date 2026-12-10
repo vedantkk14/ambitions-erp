@@ -18,7 +18,7 @@ from apps.core.selectors import currency_rates
 from . import quotation_services as services
 from . import rules, selectors
 from .actor import get_actor
-from .models import Customer, EnquirySector, JobType, ScopeOfWork
+from .models import Customer, Enquiry, EnquirySector, JobType, ScopeOfWork
 
 PAGE_SIZE = 20
 
@@ -49,6 +49,22 @@ class LineSerializer(serializers.Serializer):
     unitCost = _decimal()
 
 
+def customer_document(c):
+    return {
+        "id": c.code,
+        "name": c.name,
+        "country": c.country,
+        "city": c.city,
+        "trn": c.trn or None,
+        "paymentTerms": c.payment_terms,
+        "status": c.status,
+        "contacts": [
+            {"id": str(p.pk), "name": p.name, "email": p.email, "phone": p.phone}
+            for p in c.contacts.all()
+        ],
+    }
+
+
 def _optional(model, source):
     return serializers.PrimaryKeyRelatedField(
         queryset=model.objects.all(), source=source, allow_null=True, required=False, default=None
@@ -71,6 +87,7 @@ class QuotationWriteSerializer(serializers.Serializer):
     projectName = _text("project_name", max_length=200)
     siteLocation = _text("site_location", max_length=200)
     enquiryRef = _text("enquiry_ref", max_length=60)
+    enquiryId = _optional(Enquiry, "enquiry")
     sectorId = _optional(EnquirySector, "sector")
     jobTypeId = _optional(JobType, "job_type")
     scopeOfWorkId = _optional(ScopeOfWork, "scope_of_work")
@@ -164,6 +181,7 @@ def document(q):
         "projectName": q.project_name,
         "siteLocation": q.site_location,
         "enquiryRef": q.enquiry_ref,
+        "enquiryId": q.enquiry_id,
         "sectorId": q.sector_id,
         "jobTypeId": q.job_type_id,
         "scopeOfWorkId": q.scope_of_work_id,
@@ -446,22 +464,7 @@ class QuotationViewSet(viewsets.ViewSet):
     @extend_schema(responses=_Doc)
     @action(detail=False, methods=["get"])
     def lookups(self, request):
-        customers = [
-            {
-                "id": c.code,
-                "name": c.name,
-                "country": c.country,
-                "city": c.city,
-                "trn": c.trn or None,
-                "paymentTerms": c.payment_terms,
-                "status": c.status,
-                "contacts": [
-                    {"id": str(p.pk), "name": p.name, "email": p.email, "phone": p.phone}
-                    for p in c.contacts.all()
-                ],
-            }
-            for c in selectors.customers()
-        ]
+        customers = [customer_document(c) for c in selectors.customers()]
         items = [
             {
                 "id": i.ref,

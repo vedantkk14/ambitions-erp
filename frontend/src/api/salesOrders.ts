@@ -52,8 +52,18 @@ const at = (date: string, hours: number) =>
 const round3 = (value: number) => Math.round(value * 1000) / 1000;
 const orderNumber = (n: number) => `SO-2026-${String(n).padStart(4, "0")}`;
 const totalOf = (order: Pick<SalesOrder, "lines">) => documentTotals(order.lines).total;
-const accountFor = (customerId: string) => customerAccounts[customerId];
-const customerFor = (customerId: string) => customers.find((c) => c.id === customerId);
+/** Customers from the database (real mode), kept so saves can resolve ids the mock list never had. */
+const liveCustomers = new Map<string, (typeof customers)[number]>();
+const noAccount = { type: "private" as const, creditLimit: 0, outstanding: 0, overdue: 0, siteAddresses: [] as string[] };
+const accountFor = (customerId: string) => customerAccounts[customerId] ?? (liveCustomers.has(customerId) ? noAccount : undefined);
+const customerFor = (customerId: string) => liveCustomers.get(customerId) ?? customers.find((c) => c.id === customerId);
+async function loadLiveCustomers() {
+  if (useMockMasters) return null;
+  const live = await getQuotationLookups();
+  liveCustomers.clear();
+  live.customers.forEach((c) => liveCustomers.set(c.id, c));
+  return live;
+}
 
 function toOrderLine(line: QuotationLine, fulfilment?: SalesOrderLine["fulfilment"]): SalesOrderLine {
   return {
@@ -442,8 +452,7 @@ export async function getSalesOrder(id: string) {
 export async function getSalesOrderLookups() {
   await delay(200);
   // Real mode: customers and items are the database ones; credit figures stay mock until accounts exist.
-  const live = useMockMasters ? null : await getQuotationLookups();
-  const noAccount = { type: "private" as const, creditLimit: 0, outstanding: 0, overdue: 0, siteAddresses: [] };
+  const live = await loadLiveCustomers();
   return salesOrderLookupsSchema.parse(
     clone({
       customers: (live?.customers ?? customers).map((c) => ({ ...c, ...(customerAccounts[c.id] ?? noAccount) })),
@@ -476,6 +485,7 @@ export async function saveSalesOrder(input: {
 }) {
   await delay(450);
   const form = parseForm(input.form);
+  if (!customerFor(form.customerId)) await loadLiveCustomers();
   const customer = customerFor(form.customerId);
   if (!customer) throw new ApiError(400, "Choose a customer.", "invalid");
   const derived = { customerName: customer.name, salespersonName: userName(form.salespersonId) };

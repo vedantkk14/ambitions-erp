@@ -11,10 +11,11 @@ from apps.catalog.selectors import items_by_ref, uoms_by_id
 from apps.core.exceptions import DomainError
 from apps.core.selectors import currency_rates
 
-from . import rules, selectors
+from . import enquiry_services, rules, selectors
 from .models import (
     CustomerContact,
     DocumentSequence,
+    Enquiry,
     Quotation,
     QuotationActivity,
     QuotationLine,
@@ -174,6 +175,11 @@ def save_quotation(data: dict, *, actor, pk=None, version=None, submit=False) ->
     data = dict(data)
     lines = data.pop("lines")
     contact_id = data.pop("contact_id")
+    # Picking an enquiry fixes the ref text; a typed ref that matches an enquiry links to it.
+    ref = (data.get("enquiry_ref") or "").strip()
+    if data.get("enquiry") is None and ref:
+        data["enquiry"] = Enquiry.objects.filter(number__iexact=ref).first()
+    data["enquiry_ref"] = data["enquiry"].number if data.get("enquiry") else ref
     data["contact"] = None
     if contact_id:
         contact = None
@@ -204,6 +210,8 @@ def save_quotation(data: dict, *, actor, pk=None, version=None, submit=False) ->
         quote = Quotation.objects.create(number=_next_number(), created_by=actor.id, **data)
         _log(quote, actor.name, "Created quotation")
     QuotationLine.objects.bulk_create(_build_lines(quote, lines))
+    if quote.enquiry_id:
+        enquiry_services.quotation_event(quote.enquiry, "drafted", customer=quote.customer)
     if submit:
         _submit(quote, actor)
         quote.save(update_fields=["status", "updated_at"])
@@ -216,6 +224,7 @@ _COPIED = [
     "project_name",
     "site_location",
     "enquiry_ref",
+    "enquiry",
     "sector",
     "job_type",
     "scope_of_work",
@@ -266,6 +275,7 @@ def act(pk, action: str, *, actor, reason="", note="") -> Quotation:
         )
     note = (note or "").strip()
     result = quote
+    event = None
     if action == "submit":
         _submit(quote, actor)
     elif action == "approve":
@@ -278,9 +288,11 @@ def act(pk, action: str, *, actor, reason="", note="") -> Quotation:
         _log(quote, actor.name, "Rejected — returned to draft", note)
     elif action == "send":
         quote.status = "sent"
+        event = "sent"
         _log(quote, actor.name, "Marked as sent")
     elif action == "won":
         quote.status = "won"
+        event = "won"
         _log(quote, actor.name, "Marked as won")
     elif action == "lost":
         if reason not in rules.LOST_REASONS:
@@ -288,6 +300,7 @@ def act(pk, action: str, *, actor, reason="", note="") -> Quotation:
         if reason == "Other" and not note:
             raise _error("Add a note for “Other”.")
         quote.status, quote.lost_reason, quote.lost_note = "lost", reason, note
+        event = "lost"
         _log(quote, actor.name, "Marked as lost", " — ".join(x for x in [reason, note] if x))
     elif action == "revise":
         revision = selectors.latest_revision(quote).revision + 1
@@ -304,6 +317,8 @@ def act(pk, action: str, *, actor, reason="", note="") -> Quotation:
         )
     if action != "duplicate":
         _touch(quote)
+    if event and quote.enquiry_id:
+        enquiry_services.quotation_event(quote.enquiry, event)
     return get_quotation(result.pk)
 
 
@@ -344,4 +359,6 @@ def link_sales_order(pk, *, order_id: str, order_number: str, actor) -> Quotatio
     quote.sales_order_id, quote.sales_order_ref, quote.status = order_id, order_number, "won"
     _touch(quote)
     _log(quote, actor.name, f"Converted to sales order {order_number}")
+    if quote.enquiry_id:
+        enquiry_services.quotation_event(quote.enquiry, "won")
     return get_quotation(quote.pk)
