@@ -225,15 +225,7 @@ export function EngineeringPage({
           </select>
         )}
       </div>
-      {error && (
-        <ErrorBanner
-          error={error}
-          reload={() => {
-            setError(null);
-            void list.refetch();
-          }}
-        />
-      )}
+      {error && <ErrorBanner error={error} />}
       {list.isPending ? (
         <CardSkeleton />
       ) : list.isError ? (
@@ -371,7 +363,24 @@ export function EngineeringPage({
   );
 }
 
-function ErrorBanner({ error, reload }: { error: Error; reload: () => void }) {
+const fieldLabel = (key: string) =>
+  key === "non_field_errors"
+    ? null
+    : key.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+
+/** Turns a DRF-style {field: [messages]} payload into plain reader-facing lines. */
+function fieldMessages(details: unknown): string[] {
+  if (details == null || typeof details !== "object") return [];
+  return Object.entries(details as Record<string, unknown>).flatMap(([key, value]) => {
+    const texts = (Array.isArray(value) ? value : [value]).map(String);
+    const label = fieldLabel(key);
+    return texts.map((text) => (label ? `${label}: ${text}` : text));
+  });
+}
+
+function ErrorBanner({ error }: { error: Error }) {
+  const messages =
+    error instanceof ApiError ? fieldMessages(error.details) : [];
   return (
     <div
       role="alert"
@@ -380,14 +389,17 @@ function ErrorBanner({ error, reload }: { error: Error; reload: () => void }) {
       <p>
         {error instanceof ApiError && error.code === "version_conflict"
           ? "This record changed. Reload before saving."
-          : error.message}
+          : messages.length
+            ? "Couldn’t save this record:"
+            : error.message}
       </p>
-      {error instanceof ApiError && error.details != null && (
-        <p className="mt-1 break-words">{JSON.stringify(error.details)}</p>
+      {messages.length > 0 && (
+        <ul className="mt-1 list-disc space-y-0.5 pl-5">
+          {messages.map((text, index) => (
+            <li key={index}>{text}</li>
+          ))}
+        </ul>
       )}
-      <Button size="sm" variant="outline" onClick={reload}>
-        Reload
-      </Button>
     </div>
   );
 }
@@ -558,19 +570,6 @@ function RecordEditor({
     if (!busy && (!dirty || window.confirm("Discard unsaved changes?")))
       onClose();
   };
-  const reload = async () => {
-    const rows = await engineeringApi.list(entity);
-    const latest = rows.find((r) => r.id === record?.id);
-    if (latest) {
-      setValues(
-        Object.fromEntries(
-          fields.map((f) => [f.key, latest[f.key] ?? f.default ?? ""]),
-        ),
-      );
-      onReload(latest);
-    }
-    setError(null);
-  };
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (busyRef.current || locked) return;
@@ -616,7 +615,7 @@ function RecordEditor({
       className="sm:max-w-3xl"
     >
       <form onSubmit={(e) => void submit(e)} className="space-y-5">
-        {error && <ErrorBanner error={error} reload={() => void reload()} />}
+        {error && <ErrorBanner error={error} />}
         {record?.status && (
           <StatusBadge
             label={`${record.status}${record.revision ? ` · revision ${record.revision}` : ""}`}
@@ -842,12 +841,7 @@ function MachinePanel({
             void submit();
           }}
         >
-          {error && (
-            <ErrorBanner
-              error={error}
-              reload={() => window.location.reload()}
-            />
-          )}
+          {error && <ErrorBanner error={error} />}
           <label className="block text-sm">
             Status
             <select

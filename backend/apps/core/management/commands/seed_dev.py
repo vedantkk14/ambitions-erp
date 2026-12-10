@@ -31,6 +31,9 @@ class Command(BaseCommand):
     help = "Seed deterministic local development data without duplicating existing records."
 
     def add_arguments(self, parser):
+        parser.add_argument(
+            "--demo", action="store_true", help="Include labelled sample business documents."
+        )
         parser.add_argument("--only", help="Comma-separated app labels, e.g. core,production")
         parser.add_argument(
             "--list", action="store_true", help="List discovered seeds without writes"

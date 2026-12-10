@@ -99,6 +99,23 @@ def usage(row):
             .values_list("pk", flat=True)
         )
     if isinstance(row, Machine):
+        from ..models import WorkOrderOperation
+
+        found["future_bookings"] = list(
+            row.bookings.active()
+            .filter(
+                period__endswith__gt=timezone.now(),
+            )
+            .values_list("pk", flat=True)
+        )
+        found["running_operations"] = list(
+            WorkOrderOperation.objects.active()
+            .filter(
+                planned_machine=row,
+                status__in=["RUNNING", "PAUSED"],
+            )
+            .values_list("pk", flat=True)
+        )
         found["routings"] = list(
             RoutingOperation.objects.active()
             .filter(
@@ -115,6 +132,7 @@ def usage(row):
 @transaction.atomic
 def write_master(model, data, *, user, instance=None, version=None):
     row = lock(instance, version) if instance else model()
+    previous_centre = row.work_centre_id if isinstance(row, Machine) else None
     if {"status", "is_active", "version", "singleton"} & data.keys():
         raise ValidationError("Use the dedicated lifecycle action.")
     relations = {}
@@ -129,6 +147,11 @@ def write_master(model, data, *, user, instance=None, version=None):
         row.code = row.code.strip().upper()
         if instance and row.code != instance.code and usage(instance):
             raise DomainError("Code is locked once used.", code="in_use", details=usage(instance))
+    if isinstance(row, Machine) and instance and previous_centre != row.work_centre_id:
+        if row.bookings.active().filter(period__endswith__gt=timezone.now()).exists():
+            raise DomainError(
+                "A machine with future bookings cannot change work centre.", code="in_use"
+            )
     validate_master(row)
     save(row, user)
     for key, value in relations.items():
@@ -172,6 +195,10 @@ def set_machine_status(machine, to, reason_code=None, note=None, *, user, versio
             raise ValidationError({"note": "This reason requires a note."})
     previous = row.status
     transition(row, to, ALLOWED_TRANSITIONS, user=user, reason=note or "")
+    if to in {"BREAKDOWN", "MAINTENANCE"}:
+        from .availability import flag_future_bookings
+
+        flag_future_bookings(row, user=user)
     now = timezone.now()
     for log in row.status_logs.select_for_update().filter(ended_at__isnull=True):
         log.ended_at = now

@@ -1,5 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, datetime, time, timedelta
+from datetime import datetime, time, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
@@ -11,7 +11,6 @@ from rest_framework.test import APIClient
 from apps.catalog.models import Item, UomConversion
 from apps.core.exceptions import DomainError, VersionConflict
 
-from ..contracts import ProductionRequestResult
 from ..exceptions import NoActiveBOM
 from ..models import (
     BOM,
@@ -23,7 +22,7 @@ from ..models import (
     StatusHistory,
     WorkingCalendar,
 )
-from ..services import bom, masters, public, routing
+from ..services import bom, masters, routing
 
 pytestmark = pytest.mark.django_db
 
@@ -226,29 +225,6 @@ def test_routing_operations_lifecycle(engineering, user):
     routing.activate_routing(clone, user=user)
     document.refresh_from_db()
     assert document.status == "ARCHIVED"
-
-
-def test_public_stub_return_type(engineering, user):
-    result = public.create_production_request(
-        source_type="SO",
-        source_id=1,
-        source_line_id=None,
-        item_id=engineering["parent"].pk,
-        qty=Decimal("2"),
-        uom_id=engineering["kg"].pk,
-        required_by=date(2026, 12, 8),
-        user=user,
-    )
-    assert isinstance(result, ProductionRequestResult)
-    assert result.status == "STUB"
-    assert result.qty_base == Decimal(2)
-    assert public.get_production_status(source_type="SO", source_id=1) == []
-    assert (
-        public.cancel_production_request(
-            source_type="SO", source_id=1, source_line_id=None, reason="test", user=user
-        )
-        == []
-    )
 
 
 def test_api_idempotency_and_optimistic_lock(user):

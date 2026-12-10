@@ -24,6 +24,44 @@ const rows = (entity: ProductionEntity) => {
   return mock.get(entity)!;
 };
 const clone = <T>(value: T): T => structuredClone(value);
+const seedNowIso = () => new Date().toISOString();
+
+/** Demo masters so every page has something real to show without the backend. */
+function seedMockMasters() {
+  if (mock.size) return;
+  const at = seedNowIso();
+  const common = { version: 1, is_active: true, created_at: at, updated_at: at };
+  mock.set("work-centres", [
+    { ...common, id: 1, code: "CL", name: "Chain Link Weaving" },
+    { ...common, id: 2, code: "WM", name: "Welded Mesh" },
+    { ...common, id: 3, code: "GAB", name: "Gabion Assembly" },
+  ]);
+  mock.set("machines", [
+    { ...common, id: 1, code: "CL-01", name: "Chain Link Weaving 1", work_centre: 1, machine_type: "WEAVING", status: "AVAILABLE" },
+    { ...common, id: 2, code: "WM-01", name: "Welded Mesh 1", work_centre: 2, machine_type: "WELDING", status: "AVAILABLE" },
+    { ...common, id: 3, code: "GAB-01", name: "Gabion Assembly 1", work_centre: 3, machine_type: "FABRICATION", status: "AVAILABLE" },
+  ]);
+  mock.set("shifts", [
+    { ...common, id: 1, code: "A", name: "Shift A", start_time: "06:00:00", end_time: "14:00:00", break_minutes: 30 },
+  ]);
+  mock.set("operators", [
+    { ...common, id: 1, employee_code: "PRD-001", full_name: "Demo Operator 01", primary_work_centre: 1, shift: 1, skills: [1] },
+    { ...common, id: 2, employee_code: "PRD-002", full_name: "Demo Operator 02", primary_work_centre: 2, shift: 1, skills: [2] },
+    { ...common, id: 3, employee_code: "PRD-003", full_name: "Demo Operator 03", primary_work_centre: 3, shift: 1, skills: [3] },
+  ]);
+  mock.set(
+    "reason-codes",
+    (["DOWNTIME", "HOLD", "REJECTION", "SCRAP", "REWORK"] as const).map((category, index) => ({
+      ...common,
+      id: index + 1,
+      category,
+      code: "OTHER",
+      name: `Other ${category.toLowerCase()}`,
+      requires_note: true,
+    })),
+  );
+}
+if (useMockProduction) seedMockMasters();
 
 async function request<T>(
   path: string,

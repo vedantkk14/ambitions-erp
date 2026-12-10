@@ -145,7 +145,13 @@ export function Combobox<T>({
                   )}
                   onMouseDown={(event) => event.preventDefault()}
                   onMouseEnter={() => setActive(index)}
-                  onClick={() => choose(item)}
+                  onClick={(event) => {
+                    // Without this, a click here (inside the field's <label>) finishes,
+                    // then the browser replays it on the label's control - our <input> -
+                    // which reopens the list we just closed via its own onClick handler.
+                    event.preventDefault();
+                    choose(item);
+                  }}
                 >
                   {renderItem ? renderItem(item) : getLabel(item)}
                 </li>
