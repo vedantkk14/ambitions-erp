@@ -237,6 +237,12 @@ def test_approval_rules(trio, settings):
         with pytest.raises(DomainError) as exc:
             po_services.approve_po(po.number, version=po.version, user=who)
         assert exc.value.error_code == code
+    owner = person(
+        "o@example.com", "purchase_order.approve_unlimited", "purchase_order.approve_own"
+    )
+    po.created_by = po.submitted_by = owner
+    assert po_services.approval_block(po, owner) == ""
+    po.refresh_from_db()
     top = person("t@example.com", "purchase_order.approve_unlimited")
     assert po_services.approve_po(po.number, version=po.version, user=top).status == "APPROVED"
 

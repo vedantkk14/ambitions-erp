@@ -417,7 +417,8 @@ def approval_block(po, user) -> str:
     """Why `user` may not approve this order, or an empty string."""
     if not (has_permission(user, APPROVE) or has_permission(user, APPROVE_ANY)):
         return "You cannot approve purchase orders."
-    if user.pk in (po.created_by_id, po.submitted_by_id):
+    own = user.pk in (po.created_by_id, po.submitted_by_id)
+    if own and not has_permission(user, "purchase_order.approve_own"):
         return "You created or submitted this order; someone else must approve it."
     if po.total_aed > approval_limit_fils() and not has_permission(user, APPROVE_ANY):
         return "The total is above your approval limit."

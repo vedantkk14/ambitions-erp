@@ -108,7 +108,8 @@ plus `SHORT_CLOSED` and `CANCELLED`. An order counts as **on order** while it is
 `reject_po`, `send_po`, `amend_po`, `cancel_po`, `short_close_po`. All take the order's `version`
 (the RFQ's for `create_pos_from_rfq`) and the acting `user`.
 
-- Approval needs `purchase_order.approve` and a different person from the creator/submitter.
+- Approval needs `purchase_order.approve` and a different person from the creator/submitter,
+  unless the approver also has `purchase_order.approve_own`.
   Above `PURCHASE_ORDER_APPROVAL_LIMIT_AED` (setting, default 50,000) it needs
   `purchase_order.approve_unlimited`.
 - Approval marks requisition quantities as ordered, sets linked shortages to `ORDERED` with an

@@ -48,7 +48,8 @@ def approval_block(requisition, user) -> str:
     unlimited = has_permission(user, "purchase_requisition.approve_unlimited")
     if not unlimited and not has_permission(user, "purchase_requisition.approve"):
         return "You cannot approve requisitions."
-    if user.pk in (requisition.requested_by_id, requisition.submitted_by_id):
+    own = user.pk in (requisition.requested_by_id, requisition.submitted_by_id)
+    if own and not has_permission(user, "purchase_requisition.approve_own"):
         return "Someone else must approve a requisition you raised or submitted."
     if unlimited:
         return ""

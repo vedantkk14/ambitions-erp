@@ -107,6 +107,11 @@ def test_approval_needs_another_person_and_respects_the_limit(item, maker, boss,
         with pytest.raises(DomainError) as exc:
             services.approve_pr(pr.number, version=pr.version, user=user)
         assert expected in exc.value.message
+    owner = user_with("owner@example.com", VIEW, UNLIMITED, "purchase_requisition.approve_own")
+    mine = draft(item, owner, "1", 100)
+    mine = services.submit_pr(mine.number, version=mine.version, user=owner)
+    assert selectors.approval_block(mine, owner) == ""
+    services.cancel_pr(mine.number, version=mine.version, user=owner)
     approved = services.approve_pr(pr.number, version=pr.version, user=boss)
     assert approved.status == "APPROVED"
     assert [x["qty_open"] for x in selectors.get_approved_pr_lines()] == [10]
