@@ -93,12 +93,33 @@ def issue_material(*, item_id, qty_base, from_location, reservation_ref, user):
     require_inventory()
 
 
-def return_material(*, item_id, qty_base, to_location, user, reason):
+def _usable_location(code):
+    from apps.inventory.selectors import stock_locations, usable
+
+    places = [loc for loc in stock_locations() if usable(loc)]
+    wanted = (code or "WH-B").upper()
+    place = next((loc for loc in places if loc.code == wanted), None)
+    if place is None and code is None:
+        place = places[0] if places else None
+    if place is None:
+        raise IntegrationUnavailable(f"'{wanted}' is not a usable stock location.")
+    return place
+
+
+def return_material(*, item_id, qty_base, to_location, user, reason, ref_type, ref_id, ref_line_id):
     call = real("inventory", "return_material")
     if call is not None:
-        return call(
-            item_id=item_id, qty_base=qty_base, to_location=to_location, user=user, reason=reason
+        result = call(
+            item=item(item_id),
+            location=_usable_location(to_location),
+            qty=qty_base,
+            source_type=ref_type,
+            source_id=str(ref_id),
+            source_line_id=str(ref_line_id),
+            reason=reason,
+            user=user,
         )
+        return {"ref": result.movement_ref}
     if fakes_allowed():
         FAKE_STOCK[item_id] = FAKE_STOCK.get(item_id, Decimal(0)) + qty_base
         return {"ref": next_ref("RET")}

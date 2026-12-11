@@ -16,9 +16,11 @@ from apps.inventory import services as inventory_services
 from .. import services as public
 from ..exceptions import IntegrationUnavailable
 from ..integrations import inventory, purchase
+from ..integrations._fake_support import fakes_allowed
 from ..models import QCChecklistParameter
 from ..services import dashboard, execution, output, qc
 from ..signals import production_request_status_changed
+from .test_execution import add_stock
 from .test_output import released_single_op
 
 pytestmark = pytest.mark.django_db
@@ -79,12 +81,12 @@ def test_sales_contract_through_planning_materials_execution_qc_and_close(
     assert order["operations"][0]["id"]
     mr, _ = action("work-orders", order["id"], "create-material-request", expected=201)
     line = mr["lines"][0]
-    inventory.FAKE_STOCK[line["item"]] = Decimal("2")
+    add_stock(line["item"], "2")
     mr, _ = action("material-requests", mr["id"], "check")
     assert Decimal(mr["lines"][0]["shortage_base"]) == 2
     assert mr["lines"][0]["purchase_ref"]
     action("work-orders", order["id"], "release", expected=409)
-    inventory.FAKE_STOCK[line["item"]] = Decimal("2")
+    add_stock(line["item"], "2")
     mr, _ = action("material-requests", mr["id"], "check")
     assert Decimal(mr["lines"][0]["reserved_base"]) == 4
     assert not mr["lines"][0]["purchase_ref"]
@@ -124,7 +126,7 @@ def test_sales_contract_through_planning_materials_execution_qc_and_close(
         expected=400,
     )
     assert detail("qc-inspections", inspection["id"])["status"] == "DRAFT"
-    assert inventory.FAKE_STOCK.get(plan_setup["parent"].pk, 0) == 0
+    assert inventory.get_available(item_id=plan_setup["parent"].pk) == 0
     received = []
 
     def receiver(sender, **kwargs):
@@ -162,8 +164,14 @@ def test_sales_contract_through_planning_materials_execution_qc_and_close(
     assert client.get(f"{BASE}dashboard/").data["accepted_base"] == "2.0000"
 
 
-def test_production_never_mistakes_inventory_stubs_for_real_stock(engineering, settings):
+def test_production_never_mistakes_inventory_stubs_for_real_stock(
+    engineering, settings, monkeypatch
+):
+    """If the real inventory module were ever pulled out from under production (IS_STUB), and
+    fakes are off, production must refuse rather than silently invent stock."""
     settings.PRODUCTION_USE_INTEGRATION_FAKES = False
+    monkeypatch.setattr(inventory_selectors, "IS_STUB", True, raising=False)
+    monkeypatch.setattr(inventory_services, "IS_STUB", True, raising=False)
     with pytest.raises(IntegrationUnavailable):
         inventory.get_available(item_id=engineering["raw"].pk)
     with pytest.raises(IntegrationUnavailable):
@@ -177,22 +185,25 @@ def test_production_never_mistakes_inventory_stubs_for_real_stock(engineering, s
         )
 
 
-def test_fakes_are_rejected_in_production_settings(engineering, settings):
+def test_fakes_are_rejected_in_production_settings(settings):
+    """Even with the dev/test fakes flag left on by mistake, non-dev/test settings refuse them."""
     settings.DEBUG = False
     settings.SETTINGS_MODULE = "config.settings.prod"
     settings.PRODUCTION_USE_INTEGRATION_FAKES = True
     with pytest.raises(IntegrationUnavailable):
-        inventory.get_available(item_id=engineering["raw"].pk)
+        fakes_allowed()
 
 
 def test_inventory_adapter_translates_the_public_contract(engineering, user, monkeypatch):
-    monkeypatch.setattr(inventory_services, "IS_STUB", False)
-    monkeypatch.setattr(inventory_selectors, "IS_STUB", False)
+    monkeypatch.setattr(inventory_services, "IS_STUB", False, raising=False)
+    monkeypatch.setattr(inventory_selectors, "IS_STUB", False, raising=False)
     available = Mock(return_value=Decimal("5"))
-    reserve = Mock(return_value=inventory_services.Reservation("RSV-1", Decimal("2"), Decimal(0)))
-    issue = Mock(return_value=inventory_services.StockMovement("ISS-1", Decimal("2")))
+    reserve = Mock(
+        return_value=inventory_services.ReservationReceipt("RSV-1", Decimal("2"), Decimal(0))
+    )
+    issue = Mock(return_value=inventory_services.MovementReceipt("ISS-1", Decimal("2")))
     release = Mock(return_value=inventory_services.Release("RSV-1", Decimal("1")))
-    receive = Mock(return_value=inventory_services.StockMovement("FG-1", Decimal("2")))
+    receive = Mock(return_value=inventory_services.MovementReceipt("FG-1", Decimal("2")))
     monkeypatch.setattr(inventory_selectors, "get_available", available)
     monkeypatch.setattr(inventory_services, "reserve", reserve)
     monkeypatch.setattr(inventory_services, "issue_material", issue)
@@ -237,12 +248,19 @@ def test_inventory_adapter_translates_the_public_contract(engineering, user, mon
     )
 
 
-def test_shortage_topups_keep_one_requisition_and_accumulate_qty():
+def test_shortage_topups_keep_one_requisition_and_accumulate_qty(engineering, user):
+    """`qty_base` is the line's cumulative requirement; a later, bigger call tops up the
+    same draft requisition instead of raising a second one."""
     args = dict(
-        item_id=1, required_by=date(2099, 1, 1), ref_type="MR", ref_id=1, ref_line_id=1, user=None
+        item_id=engineering["raw"].pk,
+        required_by=date(2099, 1, 1),
+        ref_type="MR",
+        ref_id=1,
+        ref_line_id=1,
+        user=user,
     )
     first = purchase.create_purchase_requisition(qty_base=Decimal(2), **args)
-    second = purchase.create_purchase_requisition(qty_base=Decimal(3), **args)
+    second = purchase.create_purchase_requisition(qty_base=Decimal(5), **args)
     assert first["ref"] == second["ref"] and second["qty_base"] == 5
 
 

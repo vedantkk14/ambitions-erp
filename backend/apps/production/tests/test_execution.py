@@ -9,7 +9,10 @@ from django.db import close_old_connections
 from rest_framework.exceptions import ValidationError
 
 from apps.accounts.tests.helpers import permission_user
+from apps.catalog.models import Item
 from apps.core.exceptions import DomainError
+from apps.core.models import Location
+from apps.inventory import services as inventory_services
 
 from ..integrations import inventory, purchase
 from ..models import (
@@ -23,6 +26,24 @@ from ..models import (
 from ..services import execution, masters, materials, planning, requests
 
 pytestmark = pytest.mark.django_db
+
+
+def stock_location(code="YARD"):
+    return Location.objects.get_or_create(
+        code=code, defaults={"name": code, "location_type": "STORE"}
+    )[0]
+
+
+def add_stock(item_id, qty):
+    """Post a real stock adjustment so `inventory.get_available` sees it for real."""
+    inventory_services.post_movement(
+        item=Item.objects.get(pk=item_id),
+        location=stock_location(),
+        qty=Decimal(qty),
+        movement_type="ADJUSTMENT",
+        source_type="TEST",
+        source_id="T",
+    )
 
 
 def make_request(setup, user, *, source_id, qty="2"):
@@ -49,7 +70,8 @@ def make_work_order(setup, user, *, source_id, qty="2"):
 
 
 def reserve(mr, *, item_id, qty_available, user):
-    inventory.FAKE_STOCK[item_id] = Decimal(qty_available)
+    """Make `qty_available` more real stock available for this item, then check/reserve."""
+    add_stock(item_id, qty_available)
     return materials.check_and_reserve(mr, user=user)
 
 
@@ -74,12 +96,15 @@ def test_partial_availability_reserves_and_raises_single_pr(plan_setup, user):
     assert line.shortage_base == Decimal("15")
     first_ref = line.purchase_ref
     assert first_ref
-    pr = purchase.FAKE_OPEN_REQUISITIONS[("MR", mr.pk, line.pk)]
+    pr = purchase.open_requisition_for(ref_type="MR", ref_id=mr.pk, ref_line_id=line.pk)
     assert pr["qty_base"] == Decimal("15")
     assert mr.status == "PARTIALLY_RESERVED"
     # Re-checking with nothing new available must not raise a second PR.
     materials.check_and_reserve(mr, user=user)
-    assert purchase.FAKE_OPEN_REQUISITIONS[("MR", mr.pk, line.pk)]["ref"] == first_ref
+    assert (
+        purchase.open_requisition_for(ref_type="MR", ref_id=mr.pk, ref_line_id=line.pk)["ref"]
+        == first_ref
+    )
 
 
 def test_recheck_tops_up_after_grn_without_over_reserving(plan_setup, user):
@@ -88,14 +113,14 @@ def test_recheck_tops_up_after_grn_without_over_reserving(plan_setup, user):
     line = mr.lines.get()
     mr = reserve(mr, item_id=line.item_id, qty_available="5", user=user)
     # Simulate a GRN adding plenty of stock, then re-check.
-    inventory.FAKE_STOCK[line.item_id] += Decimal("100")
+    add_stock(line.item_id, "100")
     mr = materials.check_and_reserve(mr, user=user)
     line.refresh_from_db()
     assert line.reserved_base == Decimal("20")
     assert line.shortage_base == Decimal("0")
     assert line.purchase_ref == ""
-    assert ("MR", mr.pk, line.pk) not in purchase.FAKE_OPEN_REQUISITIONS
-    assert inventory.FAKE_STOCK[line.item_id] == Decimal("85")
+    assert purchase.open_requisition_for(ref_type="MR", ref_id=mr.pk, ref_line_id=line.pk) is None
+    assert inventory.get_available(item_id=line.item_id) == Decimal("85")
     assert mr.status == "RESERVED"
 
 
@@ -125,10 +150,11 @@ def test_release_short_requires_permission_and_first_operation_reserved(two_op_s
     mr = materials.create_material_request(order, user=user)
     first_line = mr.lines.get(operation_sequence=10)
     second_line = mr.lines.get(operation_sequence=20)
-    # Only the first operation's material is available; the second is short.
+    # Only the first operation's material is available; the second gets no stock, so it's short.
     reserve(mr, item_id=first_line.item_id, qty_available="100", user=user)
-    inventory.FAKE_STOCK[second_line.item_id] = Decimal("0")
     mr = materials.check_and_reserve(mr, user=user)
+    second_line.refresh_from_db()
+    assert second_line.reserved_base == Decimal("0")
     with pytest.raises(DomainError) as exc:
         execution.release_work_order(order, user=user, release_short=False)
     assert exc.value.error_code == "material_short"
@@ -307,6 +333,9 @@ def test_issue_over_issue_tolerance_and_return_limits(plan_setup, user):
     with pytest.raises(ValidationError):
         materials.issue_material(line, Decimal("5"), user=user, reason="")
 
+    # The tolerance allows issuing past what's reserved, but real stock still has to exist
+    # for it: put a little more on the shelf for the 0.2 over-issue below.
+    add_stock(line.item_id, "0.2")
     line = materials.issue_material(line, Decimal("4.2"), user=user, reason="slightly over")
     assert line.issued_base == Decimal("4.2")
 
@@ -354,7 +383,7 @@ def test_cancel_released_work_order_cancels_job_cards_and_reservations(plan_setu
     line = mr.lines.get()
     reserve(mr, item_id=line.item_id, qty_available="100", user=user)
     released = execution.release_work_order(order, user=user)
-    before_stock = inventory.FAKE_STOCK[line.item_id]
+    before_stock = inventory.get_available(item_id=line.item_id)
 
     from ..services import workflow
 
@@ -363,4 +392,4 @@ def test_cancel_released_work_order_cancels_job_cards_and_reservations(plan_setu
     mr.refresh_from_db()
     assert mr.status == "CANCELLED"
     assert list(cancelled.job_cards.values_list("status", flat=True)) == ["CANCELLED"]
-    assert inventory.FAKE_STOCK[line.item_id] == before_stock + Decimal("4.00")
+    assert inventory.get_available(item_id=line.item_id) == before_stock + Decimal("4.00")

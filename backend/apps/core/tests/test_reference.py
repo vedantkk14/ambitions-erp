@@ -30,7 +30,9 @@ class ReferenceMasterTests(TestCase):
         call_command("seed_dev", only="catalog,sales", verbosity=0)
         seed_masters()
         counts = [m.objects.count() for m in (Currency, Country, StateCounty, Location)]
-        self.assertEqual(counts, [7, 4, 22, 3])
+        # Location is 8, not 3: migration 0004 seeds 5 real stock locations (warehouses,
+        # yard, store, QC hold) the inventory module needs.
+        self.assertEqual(counts, [7, 4, 22, 8])
         self.assertFalse(Location.objects.get(code="DXB-STORE").is_active)
 
     def test_create_validates_currency_and_state(self):

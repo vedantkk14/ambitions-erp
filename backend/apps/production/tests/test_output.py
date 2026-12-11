@@ -291,7 +291,7 @@ def test_short_close_work_order_releases_reservations_and_shrinks_plan(plan_setu
     execution.start_job_card(card, user=user)
     execution.complete_job_card(card, user=user)
     released.refresh_from_db()
-    before_stock = inventory.FAKE_STOCK[line.item_id]
+    before_stock = inventory.get_available(item_id=line.item_id)
     request = released.production_request
     planned_before = request.qty_planned_base
 
@@ -303,7 +303,7 @@ def test_short_close_work_order_releases_reservations_and_shrinks_plan(plan_setu
     completion.close_work_order(closed, user=user)
     line.refresh_from_db()
     assert line.reserved_base == line.issued_base
-    assert inventory.FAKE_STOCK[line.item_id] == before_stock + Decimal("20.00")
+    assert inventory.get_available(item_id=line.item_id) == before_stock + Decimal("20.00")
 
 
 def test_close_work_order_requires_completed_status_then_closes(plan_setup, user):

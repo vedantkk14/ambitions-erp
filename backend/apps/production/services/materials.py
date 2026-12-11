@@ -229,13 +229,30 @@ def issue_material(mr_line, qty, *, location=None, reason="", user, version=None
         entry["issued_base"] = str(issued + take)
         references.append(entry)
     if remaining_qty > 0:
-        # Explicit over-issue path: the real owner must provide an unreserved issue contract.
+        # Over-issue, within tolerance: real inventory only ever issues from a reservation, so
+        # reserve the extra first (fails for real if the stock doesn't physically exist), then
+        # issue it straight away.
+        topup = inventory.reserve(
+            item_id=line.item_id,
+            qty_base=remaining_qty,
+            ref_type=REF_TYPE,
+            ref_id=line.material_request_id,
+            ref_line_id=line.pk,
+            user=user,
+        )
         inventory.issue_material(
             item_id=line.item_id,
             qty_base=remaining_qty,
             from_location=location,
-            reservation_ref=None,
+            reservation_ref=topup["ref"],
             user=user,
+        )
+        references.append(
+            {
+                "ref": topup["ref"],
+                "qty_base": str(remaining_qty),
+                "issued_base": str(remaining_qty),
+            }
         )
     line.reservation_refs = references
     line.issued_base += quantity
@@ -266,7 +283,14 @@ def return_material(mr_line, qty, *, location, reason, user, version=None):
     if quantity > available:
         raise ValidationError({"qty": f"Only {available} base units can be returned."})
     inventory.return_material(
-        item_id=line.item_id, qty_base=quantity, to_location=location, user=user, reason=reason
+        item_id=line.item_id,
+        qty_base=quantity,
+        to_location=location,
+        user=user,
+        reason=reason,
+        ref_type=REF_TYPE,
+        ref_id=line.material_request_id,
+        ref_line_id=line.pk,
     )
     line.returned_base += quantity
     save(line, user)
