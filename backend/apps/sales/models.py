@@ -197,6 +197,94 @@ class QuotationLine(models.Model):
         return self.description
 
 
+class SalesOrder(TimeStampedModel):
+    """A confirmed order against stock and/or production. Converted from a quotation or
+    raised directly. Credit, advance and invoicing workflows are not built yet."""
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        CONFIRMED = "confirmed", "Confirmed"
+        PARTIALLY_DISPATCHED = "partially_dispatched", "Partially dispatched"
+        DISPATCHED = "dispatched", "Dispatched"
+        CLOSED_SHORT = "closed_short", "Closed short"
+        CANCELLED = "cancelled", "Cancelled"
+
+    OPEN = (Status.DRAFT, Status.CONFIRMED, Status.PARTIALLY_DISPATCHED)
+
+    number = models.CharField(max_length=20, unique=True)
+    status = models.CharField(max_length=24, choices=Status.choices, default=Status.DRAFT)
+    customer = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name="sales_orders")
+    contact = models.ForeignKey(
+        CustomerContact, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    quotation = models.ForeignKey(
+        Quotation, on_delete=models.PROTECT, null=True, blank=True, related_name="sales_orders"
+    )
+    project_name = models.CharField(max_length=200, blank=True)
+    site_address = models.CharField(max_length=300, blank=True)
+    lpo_number = models.CharField(max_length=60, blank=True)
+    lpo_date = models.DateField(null=True, blank=True)
+    salesperson_id = models.CharField(max_length=40)
+    created_by = models.CharField(max_length=40)
+    order_date = models.DateField()
+    delivery_date = models.DateField()
+    currency = models.CharField(max_length=3, default="AED")
+    exchange_rate = models.DecimalField(max_digits=18, decimal_places=6, default=1)
+    payment_terms = models.CharField(max_length=300, blank=True)
+    notes = models.TextField(blank=True)
+    close_reason = models.CharField(max_length=500, blank=True)
+    version = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        ordering = ["-id"]
+
+    def __str__(self):
+        return self.number
+
+
+class SalesOrderLine(models.Model):
+    order = models.ForeignKey(SalesOrder, on_delete=models.CASCADE, related_name="lines")
+    position = models.PositiveIntegerField()
+    item = models.ForeignKey(
+        "catalog.Item", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    description = models.CharField(max_length=300)
+    uom = models.ForeignKey(
+        "catalog.UnitOfMeasure", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    uom_symbol = models.CharField(max_length=16)
+    qty = models.DecimalField(max_digits=18, decimal_places=3)
+    unit_price = models.DecimalField(max_digits=18, decimal_places=2)
+    discount_pct = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    vat_pct = models.DecimalField(max_digits=5, decimal_places=2, default=5)
+    unit_cost = models.DecimalField(max_digits=18, decimal_places=2, default=0)
+    # Base-unit quantities the real inventory/production apps track against this line.
+    reserved_base = models.DecimalField(max_digits=18, decimal_places=3, default=0)
+    dispatched_base = models.DecimalField(max_digits=18, decimal_places=3, default=0)
+    reservation_ref = models.CharField(max_length=30, blank=True)
+    production_ref = models.CharField(max_length=30, blank=True)
+
+    class Meta:
+        ordering = ["position", "id"]
+
+    def __str__(self):
+        return self.description
+
+
+class SalesOrderActivity(models.Model):
+    order = models.ForeignKey(SalesOrder, on_delete=models.CASCADE, related_name="activity")
+    user_name = models.CharField(max_length=120)
+    action = models.CharField(max_length=200)
+    note = models.CharField(max_length=500, blank=True)
+    at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"{self.order_id} {self.action}"
+
+
 class QuotationActivity(models.Model):
     quotation = models.ForeignKey(Quotation, on_delete=models.CASCADE, related_name="activity")
     at = models.DateTimeField(auto_now_add=True)

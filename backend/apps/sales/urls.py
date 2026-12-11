@@ -3,6 +3,7 @@ from rest_framework.routers import DefaultRouter
 
 from . import views
 from .enquiry_api import EnquiryViewSet
+from .order_api import SalesOrderViewSet
 from .quotation_api import QuotationViewSet
 
 app_name = "sales"
@@ -19,5 +20,6 @@ documents = DefaultRouter()
 documents.include_root_view = False
 documents.register("quotations", QuotationViewSet, basename="quotations")
 documents.register("enquiries", EnquiryViewSet, basename="enquiries")
+documents.register("sales-orders", SalesOrderViewSet, basename="sales-orders")
 
 urlpatterns = [path("masters/", include(router.urls)), path("", include(documents.urls))]

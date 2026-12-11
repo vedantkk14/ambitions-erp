@@ -1,8 +1,15 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import * as api from "../api/salesOrders";
+import * as api from "../api/salesOrdersClient";
 import { getLatestQuotationRevision } from "../api/quotationsClient";
-import { getAvailability } from "../api/inventoryMock";
+import { getAvailability as getMockAvailability } from "../api/inventoryMock";
+import { getAvailability as getRealAvailability } from "../api/salesOrdersApi";
+import { useMockMasters } from "../api/masters";
 import type { SalesOrderListParams } from "../types/salesOrder";
+
+/** Real mode has no concept of "excluding this order's own reservation" from availability
+ * (the backend's reserve already only takes what's free); the orderId is mock-only. */
+const getAvailability = (ids: string[], excludeOrderId?: string) =>
+  useMockMasters ? getMockAvailability(ids, excludeOrderId) : getRealAvailability(ids);
 
 export const salesOrderKeys = {
   all: ["sales-orders"] as const,
