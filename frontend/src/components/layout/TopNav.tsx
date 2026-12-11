@@ -4,6 +4,8 @@ import { ModuleNavigation } from "./ModuleNavigation";
 import { Button } from "../ui/button";
 import { useAuth } from "../../shared/auth/AuthProvider";
 import { toast } from "../ui/toast";
+import { useNotifications } from "../../hooks/use-dashboard";
+import { useNotificationReads } from "../../hooks/use-notification-reads";
 export function TopNav({
   active,
   onChange,
@@ -24,6 +26,8 @@ export function TopNav({
   onHelp: () => void;
 }) {
   const { user, logout } = useAuth();
+  const notifications = useNotifications();
+  const { unread } = useNotificationReads(notifications.data);
   const initials = user?.full_name.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase() || "A";
   return (
     <header className="top-nav">
@@ -52,12 +56,12 @@ export function TopNav({
         <Button
           variant="soft"
           size="icon"
-          aria-label="Notifications, 3 unread"
+          aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
           onClick={onNotifications}
           className="relative"
         >
           <Bell size={17} />
-          <span className="notification-dot" />
+          {unread > 0 && <span className="notification-dot" />}
         </Button>
         <DropdownMenu.Root>
           <DropdownMenu.Trigger

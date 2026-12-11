@@ -13,7 +13,7 @@ export function SalesReservations({ itemId }: { itemId?: string }) {
         <p className="text-xs text-muted-foreground">Held for customer orders. Amend or cancel the order to release its stock.</p></div>
       <ul className="divide-y divide-border">
         {rows.data.map((row) => <li key={`${row.orderId}/${row.lineId}/${row.location}/${row.batch}`} className="flex items-center justify-between gap-3 py-2 text-sm">
-          <div><a className="order-link" href={`#crm/orders/${encodeURIComponent(row.orderId)}`}>{row.orderId}</a>
+          <div><a className="order-link" href={`#crm/orders/${encodeURIComponent(row.orderId)}`}>Sales order #{row.orderId}</a>
             <p className="text-xs text-muted-foreground">{row.sku} · {row.location}{row.batch && ` · ${row.batch}`}</p></div>
           <span className="tabular-nums">{formatStockQty(row.qty, row.uom)}</span>
         </li>)}

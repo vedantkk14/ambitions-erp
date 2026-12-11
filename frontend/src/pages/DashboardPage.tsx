@@ -6,7 +6,7 @@ import { YearAtAGlanceCard } from "../components/dashboard/YearAtAGlanceCard";
 import { SalesFunnelCard } from "../components/dashboard/SalesFunnelCard";
 import { ProductionOrders } from "../components/dashboard/ProductionOrders";
 import { CardSkeleton, DataState } from "../components/ui/async-state";
-import type { ProductionOrder, Module } from "../types";
+import type { ProductionOrder } from "../types";
 import type { WorkspaceAction } from "../components/layout/WorkspaceDialogs";
 export function DashboardPage({
   onAction,
@@ -15,7 +15,8 @@ export function DashboardPage({
 }: {
   onAction: (a: WorkspaceAction) => void;
   onOrder: (o: ProductionOrder) => void;
-  onNavigate: (m: Module) => void;
+  /** Hash route of a real module page, e.g. "production/work-orders". */
+  onNavigate: (route: string) => void;
 }) {
   const { data, isPending, isError, refetch } = useDashboardSummary();
   return (
@@ -23,7 +24,7 @@ export function DashboardPage({
       <GreetingCard
         onSchedule={() => onAction("schedule")}
         onPipeline={() => onAction("pipeline")}
-        onAttention={() => onOrderAttention()}
+        onAttention={() => onAction("notifications")}
       />
       <CashOnHandCard onPayments={() => onAction("payments")} />
       <div className="kpi-grid">
@@ -48,14 +49,11 @@ export function DashboardPage({
         )}
       </div>
       <YearAtAGlanceCard />
-      <SalesFunnelCard onBoard={() => onNavigate("Sales")} />
+      <SalesFunnelCard onBoard={onNavigate} />
       <ProductionOrders
         onOrder={onOrder}
-        onViewAll={() => onNavigate("Manufacturing")}
+        onViewAll={() => onNavigate("production/work-orders")}
       />
     </div>
   );
-  function onOrderAttention() {
-    onAction("schedule");
-  }
 }

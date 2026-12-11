@@ -96,9 +96,51 @@ function adaptLine(line: ServerLine) {
   };
 }
 
+type OrderProductionRequest = SalesOrder["productionRequests"][number];
+const PR_STATUS: Record<string, OrderProductionRequest["status"]> = {
+  NEW: "Requested",
+  PLANNED: "Requested",
+  IN_PROGRESS: "In progress",
+  ON_HOLD: "In progress",
+  COMPLETED: "Completed",
+  SHORT_CLOSED: "Completed",
+};
+
+/** Confirming an order raises a production request per short line (`productionRef`). Live
+ * status comes from production; without access to it, the line's own figures are shown. */
+async function productionRequestsFor(o: ServerOrder): Promise<OrderProductionRequest[]> {
+  const rows = await Promise.all(
+    o.lines
+      .filter((line) => line.productionRef)
+      .map(async (line): Promise<OrderProductionRequest | null> => {
+        const fallback: OrderProductionRequest = {
+          id: line.productionRef!,
+          lineId: String(line.id),
+          qty: Math.max(line.qty - line.reservedBase, 0),
+          status: "Requested",
+        };
+        try {
+          const page = await http<{ results: { number: string; qty: string; status: string }[] }>(
+            "/api/v1/production/requests/",
+            { query: { search: line.productionRef!, source_type: "SO" } },
+          );
+          const row = page.results.find((r) => r.number === line.productionRef);
+          if (!row) return fallback;
+          if (row.status === "CANCELLED") return null;
+          return { ...fallback, qty: Number(row.qty), status: PR_STATUS[row.status] ?? "Requested" };
+        } catch {
+          return fallback;
+        }
+      }),
+  );
+  return rows.filter((row): row is OrderProductionRequest => row !== null);
+}
+
+const load = async (o: ServerOrder) => adapt(o, await productionRequestsFor(o));
+
 /** Fields the mock's richer document carries that this backend doesn't build yet: these are
  * real empty/zero defaults (nothing has happened), never invented numbers. */
-function adapt(o: ServerOrder): SalesOrder {
+function adapt(o: ServerOrder, productionRequests: OrderProductionRequest[] = []): SalesOrder {
   return salesOrderSchema.parse({
     id: o.id,
     number: o.number,
@@ -139,7 +181,7 @@ function adapt(o: ServerOrder): SalesOrder {
     advanceReceived: 0,
     holdNote: null,
     closeReason: o.closeReason,
-    productionRequests: [],
+    productionRequests,
     deliveries: [],
     invoices: [],
     payments: [],
@@ -234,7 +276,7 @@ export async function getSalesOrderSummary() {
   });
 }
 
-export const getSalesOrder = async (id: string) => adapt(await http<ServerOrder>(one(id)));
+export const getSalesOrder = async (id: string) => load(await http<ServerOrder>(one(id)));
 
 export async function findOrdersByLpo(customerId: string, lpoNumber: string, excludeId?: string) {
   const lpo = lpoNumber.trim().toLowerCase();
@@ -287,16 +329,16 @@ export async function saveSalesOrder(input: {
   }
   const created = adapt(await http<ServerOrder>(BASE, { method: "POST", body: toBody(input.form) }));
   if (!input.confirm) return created;
-  return adapt(await http<ServerOrder>(one(created.id, "confirm/"), { method: "POST", body: { version: created.version } }));
+  return load(await http<ServerOrder>(one(created.id, "confirm/"), { method: "POST", body: { version: created.version } }));
 }
 
 export async function salesOrderAction(id: string, input: { action: ServerSalesOrderAction; user: SessionUser; note?: string }) {
   const order = await http<ServerOrder>(one(id));
   switch (input.action) {
     case "confirm":
-      return adapt(await http<ServerOrder>(one(id, "confirm/"), { method: "POST", body: { version: order.version } }));
+      return load(await http<ServerOrder>(one(id, "confirm/"), { method: "POST", body: { version: order.version } }));
     case "cancel":
-      return adapt(
+      return load(
         await http<ServerOrder>(one(id, "cancel/"), {
           method: "POST",
           body: { version: order.version, reason: input.note ?? "" },

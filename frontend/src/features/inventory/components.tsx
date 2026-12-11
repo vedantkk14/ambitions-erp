@@ -40,6 +40,10 @@ export const mrHref = (ref: string) =>
     ? `#production/material-requests/${ref}`
     : `#inventory/material-requests?mr=${encodeURIComponent(ref)}`;
 
+/** A reservation is held either for a sales order (SO) or a material request. */
+export const lockSourceHref = (lock: { sourceType: string; mrId: string }) =>
+  lock.sourceType === "SO" ? `#crm/orders/${encodeURIComponent(lock.mrId)}` : mrHref(lock.mrId);
+
 export function SignedQty({ qty, uom }: { qty: number; uom: string }) {
   return <span className={cn("tabular-nums whitespace-nowrap font-medium", qty > 0 ? "text-positive" : "text-[#b4441f]")}>{qty > 0 ? "+" : "−"}{formatStockQty(Math.abs(qty), uom)}</span>;
 }

@@ -9,7 +9,7 @@ import { locationName } from "../api";
 import { useItemLocks, useStockCard } from "../hooks";
 import { StatusChip } from "../../procurement/components/StatusChip";
 import { cn } from "../../../lib/utils";
-import { exactTime, formatStockQty, movementLabel, mrHref, Qty, ReorderNotSet, SignedQty, SourceDocLink, StockStatusChip } from "../components";
+import { exactTime, formatStockQty, lockSourceHref, movementLabel, Qty, ReorderNotSet, SignedQty, SourceDocLink, StockStatusChip } from "../components";
 import { t } from "../i18n";
 import type { InventoryItem } from "../types";
 import { SalesReservations } from "../components/SalesReservations";
@@ -64,7 +64,7 @@ export function ItemSheet({ item, onClose, canImport, showValue }: { item: Inven
                     <li key={l.id}>
                       <div>
                         <p className="font-medium">{l.number}</p>
-                        <p className="text-[11px] text-muted-foreground">{l.location}{l.batch && ` · ${l.batch}`} · <a className="order-link" href={mrHref(l.mrId)}>{l.mrNumber}</a></p>
+                        <p className="text-[11px] text-muted-foreground">{l.location}{l.batch && ` · ${l.batch}`} · <a className="order-link" href={lockSourceHref(l)}>{l.mrNumber}</a></p>
                       </div>
                       <div className="text-end"><p className="tabular-nums">{formatStockQty(l.remaining, l.uom)}</p><StatusChip status={l.status} tone={l.orphan ? "danger" : "neutral"} /></div>
                     </li>

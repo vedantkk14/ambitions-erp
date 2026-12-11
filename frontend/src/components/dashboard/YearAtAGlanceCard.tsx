@@ -36,12 +36,12 @@ export function YearAtAGlanceCard() {
             <ChartNoAxesCombined size={14} />
           </span>
           <h2 id="year-title">Year at a glance</h2>
-          <span className="year-label">2026</span>
+          <span className="year-label">{data.year}</span>
         </div>
         <Tabs.Root value={mode} onValueChange={setMode}>
           <Tabs.List className="segment" aria-label="Chart metric">
             <Tabs.Trigger value="revenue" aria-controls="year-chart">
-              Revenue & cost
+              Orders & purchases
             </Tabs.Trigger>
             <Tabs.Trigger value="units" aria-controls="year-chart">
               Units produced
@@ -55,11 +55,17 @@ export function YearAtAGlanceCard() {
             ? compactCurrency(data.revenue)
             : number(data.units)}
         </span>
-        <span className="trend-chip">
-          <TrendingUp size={11} />
-          {data.growth}
-        </span>
-        <span className="text-xs text-muted-foreground">vs last year</span>
+        {mode === "revenue" ? (
+          <>
+            <span className="trend-chip">
+              <TrendingUp size={11} />
+              {data.growth}
+            </span>
+            <span className="text-xs text-muted-foreground">orders booked vs same time last year</span>
+          </>
+        ) : (
+          <span className="text-xs text-muted-foreground">good units, year to date</span>
+        )}
       </div>
       {data.series.length ? (
         <div
@@ -68,8 +74,8 @@ export function YearAtAGlanceCard() {
           role="img"
           aria-label={
             mode === "revenue"
-              ? "Monthly revenue and cost in AED for 2026"
-              : "Monthly units produced and production target for 2026"
+              ? `Monthly customer orders booked and purchase orders committed in AED for ${data.year}`
+              : `Monthly good units produced and work-order quantity planned for ${data.year}`
           }
         >
           <ResponsiveContainer width="100%" height="100%">
@@ -112,7 +118,7 @@ export function YearAtAGlanceCard() {
                 content={({ active, payload, label }) =>
                   active && payload?.length ? (
                     <div className="chart-tooltip">
-                      <p className="mb-2 font-medium">{label} 2026</p>
+                      <p className="mb-2 font-medium">{label} {data.year}</p>
                       {payload.map((item) => (
                         <p
                           key={String(item.dataKey)}
@@ -133,7 +139,7 @@ export function YearAtAGlanceCard() {
               <Area
                 type="monotone"
                 dataKey={mode === "revenue" ? "cost" : "target"}
-                name={mode === "revenue" ? "Cost" : "Target"}
+                name={mode === "revenue" ? "Purchases" : "Planned"}
                 stroke="#9481ad"
                 strokeWidth={1.8}
                 strokeDasharray="4 4"
@@ -143,7 +149,7 @@ export function YearAtAGlanceCard() {
               <Area
                 type="monotone"
                 dataKey={mode === "revenue" ? "revenue" : "units"}
-                name={mode === "revenue" ? "Revenue" : "Units produced"}
+                name={mode === "revenue" ? "Orders booked" : "Units produced"}
                 stroke="#0080b8"
                 strokeWidth={2.4}
                 fill="url(#revenueFill)"
@@ -158,13 +164,13 @@ export function YearAtAGlanceCard() {
       <div className="chart-legend year-legend">
         <span>
           <i className="bg-[#0080b8]" />
-          {mode === "revenue" ? "Revenue" : "Units produced"}
+          {mode === "revenue" ? "Orders booked" : "Units produced"}
         </span>
         <span>
           <i className="bg-[#9481ad]" />
-          {mode === "revenue" ? "Cost" : "Target"}
+          {mode === "revenue" ? "Purchases" : "Planned"}
         </span>
-        <span className="ml-auto text-muted-foreground">Jan – Dec 2026</span>
+        <span className="ml-auto text-muted-foreground">Jan – Dec {data.year}</span>
       </div>
     </section>
   );

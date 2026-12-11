@@ -4,7 +4,7 @@ import type { ListParams } from "../../procurement/api/http";
 import type { Paginated } from "../../procurement/types";
 import type { LockStatus, Shortage, ShortageStatus, StockLock } from "../types";
 
-export type LockRow = StockLock & { remaining: number; orphan: boolean; sku: string; name: string; uom: string; mrNumber: string };
+export type LockRow = StockLock & { remaining: number; orphan: boolean; sku: string; name: string; uom: string; mrNumber: string; sourceType: string };
 export interface ShortageGroup {
   itemId: string; sku: string; name: string; uom: string; qty: number; requiredBy: string; mrCount: number;
   lines: (Shortage & { mrNumber: string; prNumber?: string })[];
@@ -26,9 +26,9 @@ const SHORTAGE: Record<string, ShortageStatus> = { PENDING_PURCHASE: "Pending pu
 
 interface ReservationDto {
   ref: string; item_id: string; sku: string; name: string; uom: string;
-  lines: { location: string; batch: string }[];
+  lines: { location: string; batch: string; remaining: number }[];
   qty_reserved: number; qty_issued: number; qty_released: number; remaining: number; status: string;
-  source_id: string; source_line_id: string; production_ref: string; orphan: boolean;
+  source_type: string; source_id: string; source_line_id: string; production_ref: string; orphan: boolean;
   created_at: string; created_by: string; released_reason: string; released_at: string | null; released_by: string;
 }
 const joined = (values: string[]) => [...new Set(values.filter(Boolean))].join(", ");
@@ -36,7 +36,8 @@ const toLock = (d: ReservationDto): LockRow => ({
   id: d.ref, number: d.ref, itemId: d.item_id, sku: d.sku, name: d.name, uom: d.uom,
   location: joined(d.lines.map((l) => l.location)), batch: joined(d.lines.map((l) => l.batch)),
   qty: d.qty_reserved, qtyIssued: d.qty_issued, qtyReleased: d.qty_released, remaining: d.remaining,
-  status: LOCK[d.status], mrId: d.source_id, mrNumber: d.source_id, mrLineId: d.source_line_id,
+  status: LOCK[d.status], sourceType: d.source_type, mrId: d.source_id,
+  mrNumber: d.source_type === "SO" ? `Sales order #${d.source_id}` : d.source_id, mrLineId: d.source_line_id,
   productionRequestId: d.production_ref, orphan: d.orphan, createdAt: d.created_at, createdBy: d.created_by,
   reason: d.released_reason || undefined, releasedAt: d.released_at ?? undefined, releasedBy: d.released_by || undefined,
 });
@@ -46,8 +47,16 @@ interface OverviewDto { status_counts: Record<string, number>; active: number; v
 export interface SalesReservationRow { orderId: string; lineId: string; location: string; batch: string; sku: string; name: string; qty: number; uom: string }
 
 export const locksApi = {
-  // No backend endpoint for sales reservations yet (real inventory module doesn't expose one); keep the UI's empty state until it does.
-  sales: async (_itemId?: string): Promise<SalesReservationRow[]> => [],
+  /** Stock still held for customer orders: the reservations list filtered to sales-order sources. */
+  sales: async (itemId?: string): Promise<SalesReservationRow[]> => {
+    const { results } = await get<Paginated<ReservationDto>>(`reservations/${query({ item: itemId, page_size: 1000 })}`);
+    return results
+      .filter((d) => d.source_type === "SO" && d.remaining > 0)
+      .flatMap((d) => d.lines.filter((l) => l.remaining > 0).map((l) => ({
+        orderId: d.source_id, lineId: d.source_line_id, location: l.location, batch: l.batch,
+        sku: d.sku, name: d.name, qty: l.remaining, uom: d.uom,
+      })));
+  },
   list: async (params: ListParams = {}): Promise<Paginated<LockRow>> => {
     const result = await get<Paginated<ReservationDto>>(`reservations/${query({ ...params, status: lockCode(params.status) })}`);
     return { ...result, results: result.results.map(toLock) };

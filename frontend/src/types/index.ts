@@ -14,7 +14,9 @@ export const kpiSchema = z.object({
   value: z.string(),
   caption: z.string(),
   description: z.string(),
-  module: z.enum(["Manufacturing", "Accounting", "Sales", "Reporting"]),
+  /** Label of the page the metric opens, and its hash route. */
+  module: z.string(),
+  route: z.string().optional(),
   variant: z.enum(["dark", "blue", "default"]),
   trend: z.enum(["positive", "warning", "neutral"]),
   points: z.array(z.object({ value: z.number() })),
@@ -38,6 +40,7 @@ export const cashSchema = z.object({
   ),
 });
 export const yearSchema = z.object({
+  year: z.string(),
   revenue: z.number(),
   growth: z.string(),
   units: z.number(),
@@ -51,23 +54,36 @@ export const yearSchema = z.object({
     }),
   ),
 });
-export const funnelSchema = z.array(
-  z.object({
-    stage: z.string(),
-    count: z.number(),
-    value: z.number(),
-    percent: z.number(),
-    color: z.string(),
-  }),
-);
+export const funnelSchema = z.object({
+  stages: z.array(
+    z.object({
+      stage: z.string(),
+      unit: z.string(),
+      count: z.number(),
+      value: z.number(),
+      percent: z.number(),
+      color: z.string(),
+      route: z.string(),
+    }),
+  ),
+  winRate: z.number().nullable(),
+  won: z.number(),
+  decided: z.number(),
+  windowDays: z.number(),
+});
 export const orderSchema = z.object({
   id: z.string(),
+  workOrderId: z.number(),
   client: z.string(),
   initials: z.string(),
   product: z.string(),
   quantity: z.string(),
   due: z.string(),
-  status: z.enum(["In production", "QC", "Dispatched", "Delayed"]),
+  status: z.enum(["Planned", "In production", "On hold", "Completed", "Delayed"]),
+  reasons: z.array(z.string()),
+  /** Customer order or production request the work order was raised for. */
+  source: z.string(),
+  sourceHref: z.string(),
 });
 export const ordersSchema = z.array(orderSchema);
 export const notificationSchema = z.array(
@@ -77,6 +93,7 @@ export const notificationSchema = z.array(
     detail: z.string(),
     time: z.string(),
     type: z.enum(["warning", "success", "info"]),
+    href: z.string(),
   }),
 );
 export type DashboardSummary = z.infer<typeof summarySchema>;
@@ -97,15 +114,22 @@ export type Module =
   | "Reporting";
 export interface ApiResponse<T> {
   data: T;
-  meta: { updated_at: string; source: "mock" };
+  meta: { updated_at: string; source: "mock" | "live" };
 }
-export const newOrderSchema = z.object({
-  client: z.string().trim().min(2, "Enter a client name."),
-  product: z.string().trim().min(3, "Enter a product."),
-  quantity: z.string().trim().min(1, "Enter a quantity."),
-  due: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a due date."),
+/** Header "+" quick create: a make-to-stock production request. */
+export const newProductionRequestSchema = z.object({
+  item: z.number({ error: "Choose an item." }).positive("Choose an item."),
+  uom: z.number({ error: "This item has no base UOM." }).positive("This item has no base UOM."),
+  qty: z
+    .string()
+    .trim()
+    .regex(/^\d+(\.\d{1,4})?$/, "Enter a quantity, e.g. 120 or 12.5.")
+    .refine((v) => Number(v) > 0, "Quantity must be more than zero."),
+  requiredBy: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a required-by date."),
+  priority: z.enum(["LOW", "NORMAL", "HIGH", "URGENT"]),
+  notes: z.string().trim().max(500, "Keep notes under 500 characters."),
 });
-export type NewOrder = z.infer<typeof newOrderSchema>;
+export type NewProductionRequest = z.infer<typeof newProductionRequestSchema>;
 export const paymentSchema = z.array(
   z.object({
     id: z.string(),
@@ -115,8 +139,10 @@ export const paymentSchema = z.array(
     direction: z.enum(["in", "out"]),
     date: z.string(),
     status: z.string(),
+    href: z.string(),
   }),
 );
+export type Payment = z.infer<typeof paymentSchema>[number];
 export const moduleSchema = z.object({
   description: z.string(),
   metrics: z.array(

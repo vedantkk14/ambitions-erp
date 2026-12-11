@@ -49,13 +49,16 @@ export function GreetingCard({
         </div>
       </div>
       <p className="greeting-summary">{data.summary}</p>
-      <button className="attention-link" onClick={onAttention}>
-        1 work order needs a look <MoveUpRight size={11} />
-      </button>
+      {data.behind > 0 && (
+        <button className="attention-link" onClick={onAttention}>
+          {data.behind === 1 ? "1 work order needs" : `${data.behind} work orders need`} a look{" "}
+          <MoveUpRight size={11} />
+        </button>
+      )}
       {data.events.length ? (
         <OperationsTimeline events={data.events} />
       ) : (
-        <DataState title="No operations scheduled today." />
+        <DataState title="No work orders start or finish today." />
       )}
       <div className="greeting-footer">
         <span className="small-status-dot" />A little clarity. A lot of

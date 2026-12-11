@@ -160,8 +160,8 @@ function Workspace() {
           </span>
           <span className="flex items-center gap-2">
             <span className="small-status-dot" />
-            Demo workspace
-            <span className="hidden sm:inline">· All systems operational</span>
+            Live workspace
+            <span className="hidden sm:inline">· Asia/Dubai</span>
           </span>
         </footer>
       </main>

@@ -17,6 +17,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useProductionOrders } from "../../hooks/use-dashboard";
 import type { ProductionOrder } from "../../types";
 import { shortDate } from "../../lib/formatters";
+export const dueText = (date: string) => (date ? shortDate(date) : "Not scheduled");
 import { Button } from "../ui/button";
 import { CardSkeleton, DataState } from "../ui/async-state";
 import { cn } from "../../lib/utils";
@@ -27,15 +28,15 @@ export function StatusBadge({ status }: { status: ProductionOrder["status"] }) {
         "status-badge",
         status === "In production"
           ? "status-production"
-          : status === "QC"
+          : status === "Planned"
             ? "status-qc"
-            : status === "Dispatched"
+            : status === "Completed"
               ? "status-dispatched"
               : "status-delayed",
       )}
     >
       <i />
-      {status === "QC" ? "Quality check" : status}
+      {status}
     </span>
   );
 }
@@ -53,7 +54,7 @@ export function ProductionOrders({
     () => [
       {
         accessorKey: "id",
-        header: "Order no.",
+        header: "Work order",
         cell: (info) => (
           <button
             className="order-link"
@@ -65,7 +66,7 @@ export function ProductionOrders({
       },
       {
         accessorKey: "client",
-        header: "Client",
+        header: "For",
         cell: (info) => (
           <div className="flex items-center gap-2.5">
             <span className="client-avatar">{info.row.original.initials}</span>
@@ -84,7 +85,7 @@ export function ProductionOrders({
               info.row.original.status === "Delayed" ? "text-accent" : ""
             }
           >
-            {shortDate(String(info.getValue()))}
+            {dueText(String(info.getValue()))}
           </span>
         ),
       },
@@ -142,7 +143,7 @@ export function ProductionOrders({
             <span className="card-icon">
               <Factory size={14} />
             </span>
-            <h2 id="orders-title">Recent production orders</h2>
+            <h2 id="orders-title">Recent work orders</h2>
             <span className="count-chip">{data?.length ?? 0}</span>
           </div>
         </div>
@@ -150,8 +151,8 @@ export function ProductionOrders({
           <label className="table-search">
             <Search size={14} />
             <input
-              aria-label="Search production orders"
-              placeholder="Search orders…"
+              aria-label="Search work orders"
+              placeholder="Search work orders…"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
             />
@@ -175,10 +176,11 @@ export function ProductionOrders({
                 >
                   {[
                     "All statuses",
+                    "Planned",
                     "In production",
-                    "QC",
-                    "Dispatched",
+                    "On hold",
                     "Delayed",
+                    "Completed",
                   ].map((s) => (
                     <DropdownMenu.RadioItem
                       key={s}
@@ -186,7 +188,7 @@ export function ProductionOrders({
                       className="dropdown-item"
                     >
                       <span className="w-3">{s === status ? "✓" : ""}</span>
-                      {s === "QC" ? "Quality check" : s}
+                      {s}
                     </DropdownMenu.RadioItem>
                   ))}
                 </DropdownMenu.RadioGroup>
@@ -248,22 +250,22 @@ export function ProductionOrders({
                 </p>
                 <div className="mt-3 flex justify-between text-xs text-muted-foreground">
                   <span>{row.original.quantity}</span>
-                  <span>Due {shortDate(row.original.due)}</span>
+                  <span>Due {dueText(row.original.due)}</span>
                 </div>
               </button>
             ))}
           </div>
         </>
       ) : (
-        <DataState title="No orders match your filters." />
+        <DataState title={data?.length ? "No work orders match your filters." : "No work orders yet. Plan one from a production request."} />
       )}
       <div className="orders-footer">
         <span>
           Showing {table.getRowModel().rows.length} of {data?.length ?? 0}{" "}
-          recent orders
+          recent work orders
         </span>
         <button onClick={onViewAll}>
-          View all production orders
+          View all work orders
           <ChevronRight size={13} />
         </button>
       </div>

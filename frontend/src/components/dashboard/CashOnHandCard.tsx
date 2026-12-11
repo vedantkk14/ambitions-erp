@@ -27,22 +27,23 @@ export function CashOnHandCard({ onPayments }: { onPayments: () => void }) {
           <span className="card-icon">
             <Wallet size={14} />
           </span>
-          <h2 id="cash-title">Cash on hand</h2>
+          <h2 id="cash-title">Orders vs purchases</h2>
         </div>
         <Button variant="outline" size="sm" onClick={onPayments}>
-          Payments
+          Activity
           <ChevronRight size={12} />
         </Button>
       </div>
       <div className="cash-value">{currency(data.balance)}</div>
       <span className="trend-chip">
-        +{currency(data.change)} <span className="font-normal">in 14 days</span>
+        {currency(data.change)}{" "}
+        <span className="font-normal">purchases committed in 14 days</span>
       </span>
       {data.series.length ? (
         <div
           className="cash-chart"
           role="img"
-          aria-label="Money in and money out over the last fourteen days"
+          aria-label="Customer orders booked and purchase orders committed over the last fourteen days"
         >
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
@@ -68,7 +69,7 @@ export function CashOnHandCard({ onPayments }: { onPayments: () => void }) {
               />
               <Bar
                 dataKey="incoming"
-                name="Money in"
+                name="Orders booked"
                 stackId="cash"
                 fill="#35875a"
                 radius={[2, 2, 0, 0]}
@@ -76,7 +77,7 @@ export function CashOnHandCard({ onPayments }: { onPayments: () => void }) {
               />
               <Bar
                 dataKey="outgoing"
-                name="Money out"
+                name="Purchases"
                 stackId="cash"
                 fill="#d78063"
                 radius={[0, 0, 2, 2]}
@@ -91,11 +92,11 @@ export function CashOnHandCard({ onPayments }: { onPayments: () => void }) {
       <div className="chart-legend">
         <span>
           <i className="bg-positive" />
-          Money in
+          Orders booked
         </span>
         <span>
           <i className="bg-[#d78063]" />
-          Money out
+          Purchases
         </span>
         <span className="ml-auto text-muted-foreground">Last 14 days</span>
       </div>

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import * as mock from "./mock-data";
+import * as live from "./dashboard";
 import {
   summarySchema,
   cashSchema,
@@ -9,58 +10,30 @@ import {
   notificationSchema,
   paymentSchema,
   moduleSchema,
-  newOrderSchema,
+  newProductionRequestSchema,
   type ApiResponse,
-  type NewOrder,
+  type NewProductionRequest,
   type Module,
 } from "../types";
 
-// Replace only these functions with authenticated Django REST requests.
-async function response<S extends z.ZodTypeAny>(
-  schema: S,
-  data: unknown,
-): Promise<ApiResponse<z.infer<S>>> {
-  await new Promise((resolve) => setTimeout(resolve, 350));
-  return {
-    data: schema.parse(data),
-    meta: { updated_at: new Date().toISOString(), source: "mock" },
-  };
+async function liveResponse<S extends z.ZodTypeAny>(schema: S, load: () => Promise<unknown>): Promise<ApiResponse<z.infer<S>>> {
+  return { data: schema.parse(await load()), meta: { updated_at: new Date().toISOString(), source: "live" } };
 }
-export const getDashboardSummary = () => response(summarySchema, mock.summary);
-export const getCashFlow = () => response(cashSchema, mock.cash);
-export const getYearPerformance = () => response(yearSchema, mock.year);
-export const getSalesFunnel = () => response(funnelSchema, mock.funnel);
-export const getProductionOrders = () => response(ordersSchema, mock.orders);
-export const getNotifications = () =>
-  response(notificationSchema, mock.notifications);
-export const getPayments = () => response(paymentSchema, mock.payments);
-export const getModuleOverview = (module: Exclude<Module, "Dashboard">) =>
-  response(moduleSchema, mock.modules[module]);
-export async function createProductionOrder(input: NewOrder) {
-  const parsed = newOrderSchema.parse(input);
-  const id = `WO-${2052 + mock.orders.length - 5}`;
-  const order = ordersSchema.element.parse({
-    ...parsed,
-    id,
-    initials: parsed.client
-      .split(" ")
-      .map((s) => s[0])
-      .slice(0, 2)
-      .join("")
-      .toUpperCase(),
-    status: "In production",
-  });
-  await new Promise((resolve) => setTimeout(resolve, 450));
-  mock.orders.unshift(order);
-  mock.modules.Manufacturing.rows.unshift({
-    id: order.id,
-    name: order.client,
-    detail: order.product,
-    value: order.quantity,
-    status: order.status,
-  });
-  return {
-    data: order,
-    meta: { updated_at: new Date().toISOString(), source: "mock" as const },
-  };
+
+// Main Dashboard + header pop-ups: aggregated from the real module APIs (see ./dashboard.ts).
+export const getDashboardSummary = () => liveResponse(summarySchema, live.loadSummary);
+export const getCashFlow = () => liveResponse(cashSchema, live.loadCashFlow);
+export const getYearPerformance = () => liveResponse(yearSchema, live.loadYearPerformance);
+export const getSalesFunnel = () => liveResponse(funnelSchema, live.loadSalesFunnel);
+export const getProductionOrders = () => liveResponse(ordersSchema, live.loadProductionOrders);
+export const getNotifications = () => liveResponse(notificationSchema, live.loadNotifications);
+export const getPayments = () => liveResponse(paymentSchema, live.loadPayments);
+export const getItemOptions = live.loadItemOptions;
+export const refreshDashboard = live.clearDashboardCache;
+export const createProductionRequest = (input: NewProductionRequest) =>
+  live.createProductionRequest(newProductionRequestSchema.parse(input));
+
+// Legacy module overview pages still use sample data; they aren't linked from the dashboard.
+export async function getModuleOverview(module: Exclude<Module, "Dashboard">): Promise<ApiResponse<z.infer<typeof moduleSchema>>> {
+  return { data: moduleSchema.parse(mock.modules[module]), meta: { updated_at: new Date().toISOString(), source: "mock" } };
 }

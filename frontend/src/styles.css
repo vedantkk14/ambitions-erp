@@ -702,10 +702,12 @@
   .form-field > span:first-child {
     @apply font-medium;
   }
-  .form-field input {
+  .form-field input,
+  .form-field select {
     @apply h-11 w-full rounded-xl border border-border bg-background px-3 text-sm;
   }
-  .form-field input[aria-invalid="true"] {
+  .form-field input[aria-invalid="true"],
+  .form-field select[aria-invalid="true"] {
     border-color: #e8552d;
   }
   .skeleton-card {
