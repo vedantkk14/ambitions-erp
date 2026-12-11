@@ -9,6 +9,7 @@ import { Banner, Field } from "../../components/Field";
 import { formatDate, formatMoney, formatQty } from "../../lib/format";
 import { procurementPath } from "../../routes";
 import { usePrMutation } from "../requisitions/shared";
+import { mrHref } from "../../../inventory/components";
 import { grnApi, type Grn } from "./api";
 import { GrnChip, grnKey } from "./GrnList";
 import { t } from "./i18n";
@@ -27,7 +28,7 @@ function Chain({ grn }: { grn: Grn }) {
             {i > 0 && (grn.chain[i - 1].kind === s.kind ? <span>,</span> : <ArrowRight size={13} aria-hidden="true" className="rtl:rotate-180" />)}
             {s.kind === "GRN"
               ? <b className="font-medium">{s.number}</b>
-              : <a className="order-link" href={s.kind === "MR" ? `#inventory/material-requests?mr=${s.number}` : `#${procurementPath(SLUG[s.kind], s.number)}`}>{s.number}</a>}
+              : <a className="order-link" href={s.kind === "MR" ? mrHref(s.number) : `#${procurementPath(SLUG[s.kind], s.number)}`}>{s.number}</a>}
           </Fragment>
         ))}
       </p>

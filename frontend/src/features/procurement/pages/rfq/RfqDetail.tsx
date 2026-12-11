@@ -12,6 +12,7 @@ import { daysUntil, formatDate } from "../../lib/format";
 import { procurementPath } from "../../routes";
 import { CreatePos } from "../po/CreatePos";
 import { usePrMutation } from "../requisitions/shared";
+import { mrHref } from "../../../inventory/components";
 import { readFile, rfqApi, RfqError, type Entry, type Rfq } from "./api";
 import { Comparison } from "./Comparison";
 import { EntryChip, RfqChip, SupplierChecklist, useRfq } from "./shared";
@@ -67,7 +68,7 @@ function Chain({ rfq }: { rfq: Rfq }) {
       {rfq.lines.map((l) => (
         <li key={l.id} className="flex-wrap items-center">
           <span className="flex flex-wrap items-center gap-2">
-            {l.sources.map((s) => <a key={s} className="order-link" href={`#inventory/material-requests?mr=${s}`}>{s}</a>)}
+            {l.sources.map((s) => <a key={s} className="order-link" href={mrHref(s)}>{s}</a>)}
             {l.sources.length > 0 && arrow}
             <a className="order-link" href={`#${procurementPath("requisitions", l.pr_number)}`}>{l.pr_number}</a>
             {arrow}<b className="font-medium">{rfq.number}</b>

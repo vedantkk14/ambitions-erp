@@ -1,12 +1,10 @@
-/** Reservations, shortages and the TEMP material requests: `/api/v1/inventory/…`. */
+/** Reservations and shortages: `/api/v1/inventory/…`. */
 import { apiRequest } from "../../../shared/auth/api";
 import type { ListParams } from "../../procurement/api/http";
 import type { Paginated } from "../../procurement/types";
-import type { LineCheck, LockStatus, MaterialRequest, MaterialStatus, MrStatus, Shortage, ShortageStatus, StockLock } from "../types";
+import type { LockStatus, Shortage, ShortageStatus, StockLock } from "../types";
 
 export type LockRow = StockLock & { remaining: number; orphan: boolean; sku: string; name: string; uom: string; mrNumber: string };
-export type MrView = MaterialRequest & { material: MrStatus; lineItems: Record<string, { sku: string; name: string; uom: string }> };
-export type PreviewLine = LineCheck & { sku: string; name: string; uom: string };
 export interface ShortageGroup {
   itemId: string; sku: string; name: string; uom: string; qty: number; requiredBy: string; mrCount: number;
   lines: (Shortage & { mrNumber: string; prNumber?: string })[];
@@ -24,9 +22,7 @@ const query = (params: ListParams) => {
 
 const LOCK: Record<string, LockStatus> = { ACTIVE: "Active", PARTIALLY_ISSUED: "Partially issued", ISSUED: "Issued", RELEASED: "Released" };
 const lockCode = (label: unknown) => Object.keys(LOCK).find((code) => LOCK[code] === label);
-const MATERIAL: Record<string, MaterialStatus> = { PENDING: "Pending", PARTIALLY_READY: "Partially ready", MATERIAL_READY: "Material ready" };
 const SHORTAGE: Record<string, ShortageStatus> = { PENDING_PURCHASE: "Pending purchase", IN_PR: "In PR", ORDERED: "Ordered", RECEIVED: "Received", CANCELLED: "Cancelled" };
-const REQUEST = { OPEN: "Open", CANCELLED: "Cancelled", CLOSED: "Closed" } as const;
 
 interface ReservationDto {
   ref: string; item_id: string; sku: string; name: string; uom: string;
@@ -67,49 +63,6 @@ export const locksApi = {
   forItem: async (itemId: string) =>
     (await get<Paginated<ReservationDto>>(`reservations/${query({ item: itemId, page_size: 200 })}`)).results.map(toLock),
   release: (refs: string[], qty: number | undefined, reason: string) => post<unknown>("reservations/release/", { refs, qty, reason }),
-};
-
-interface MaterialDto {
-  status: string;
-  lines: { line_ref: string; item_ref: string; required: number; reserved: number; issued: number; shortage: number }[];
-}
-interface RequestDto {
-  number: string; status: keyof typeof REQUEST; production_ref: string; demand_type: "MTO" | "MTS"; demand_ref: string;
-  required_by: string; priority: MaterialRequest["priority"];
-  lines: { line_ref: string; item_ref: string; qty: number; uom: string; sku: string; name: string; base_uom: string }[];
-  material: MaterialDto;
-}
-const toMaterial = (d: MaterialDto): MrStatus => ({
-  status: MATERIAL[d.status],
-  lines: d.lines.map((l) => ({ mrLineId: l.line_ref, itemId: l.item_ref, required: l.required, locked: l.reserved, issued: l.issued, shortage: l.shortage })),
-});
-const toRequest = (d: RequestDto): MrView => ({
-  id: d.number, number: d.number, status: REQUEST[d.status], productionRequestId: d.production_ref,
-  source: { type: d.demand_type, ref: d.demand_ref }, requiredBy: d.required_by, priority: d.priority,
-  lines: d.lines.map((l) => ({ id: l.line_ref, itemId: l.item_ref, qty: l.qty, uom: l.uom })),
-  lineItems: Object.fromEntries(d.lines.map((l) => [l.line_ref, { sku: l.sku, name: l.name, uom: l.base_uom }])),
-  material: toMaterial(d.material),
-});
-
-interface CheckDto {
-  line_ref: string; item_ref: string; sku: string; name: string; uom: string; required: number;
-  already_reserved: number; available: number; to_reserve: number; shortage: number;
-}
-const request = (number: string, action: string) => `temp-mrs/${encodeURIComponent(number)}/${action}/`;
-
-/** TEMP: replaced by Production's material requests. */
-export const mrApi = {
-  list: async () => (await get<RequestDto[]>("temp-mrs/")).map(toRequest),
-  preview: async (number: string): Promise<PreviewLine[]> =>
-    (await get<CheckDto[]>(request(number, "check"))).map((l) => ({
-      mrLineId: l.line_ref, itemId: l.item_ref, sku: l.sku, name: l.name, uom: l.uom, required: l.required,
-      alreadyLocked: l.already_reserved, available: l.available, toLock: l.to_reserve, shortage: l.shortage,
-    })),
-  process: async (number: string) => {
-    const d = await post<{ status: string; warnings: string[] }>(request(number, "process"));
-    return { status: MATERIAL[d.status], warnings: d.warnings };
-  },
-  cancel: (number: string) => post<{ warnings: string[] }>(request(number, "cancel")),
 };
 
 interface ShortageDto {

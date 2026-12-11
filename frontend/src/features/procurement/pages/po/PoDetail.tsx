@@ -12,6 +12,7 @@ import { StatusChip } from "../../components/StatusChip";
 import { formatDate, formatMoney, formatQty } from "../../lib/format";
 import { procurementPath } from "../../routes";
 import { usePrMutation } from "../requisitions/shared";
+import { mrHref } from "../../../inventory/components";
 import { allowed, poApi, type Po, type PoAction, type PoLine } from "./api";
 import { OverdueChip, PoChip, poKey, usePo } from "./shared";
 import { t } from "./i18n";
@@ -90,7 +91,7 @@ function Chain({ po }: { po: Po }) {
       {po.lines.map((l) => (
         <li key={l.id} className="flex-wrap items-center">
           <span className="flex flex-wrap items-center gap-2">
-            {l.sources.map((s) => <a key={s} className="order-link" href={`#inventory/material-requests?mr=${s}`}>{s}</a>)}
+            {l.sources.map((s) => <a key={s} className="order-link" href={mrHref(s)}>{s}</a>)}
             {l.sources.length > 0 && arrow}
             <a className="order-link" href={`#${procurementPath("requisitions", l.pr_number)}`}>{l.pr_number}</a>
             {po.rfq && <>{arrow}<a className="order-link" href={`#${procurementPath("rfqs", po.rfq)}`}>{po.rfq}</a></>}

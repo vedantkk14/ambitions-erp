@@ -4,7 +4,7 @@ import { ArrowRight, Ban, Check, PackageCheck, Pencil, Send, X } from "lucide-re
 import { Button } from "../../../../components/ui/button";
 import { Modal } from "../../../../components/ui/dialog";
 import { DataState } from "../../../../components/ui/async-state";
-import { formatStockQty } from "../../../inventory/components";
+import { formatStockQty, mrHref } from "../../../inventory/components";
 import { ApiError, isConflict } from "../../api/http";
 import { ConfirmDialog, ReasonDialog } from "../../components/Dialogs";
 import { AuditTrail, ConflictBanner, DocDetail, PrintSheet } from "../../components/DocDetail";
@@ -18,7 +18,6 @@ import { PastChip, prKey, PrStatusChip, SourceChip, usePrMutation, useRequisitio
 import { t } from "./i18n";
 import "../../../inventory/inventory.css";
 
-const mrHref = (number: string) => `#inventory/material-requests?mr=${encodeURIComponent(number)}`;
 const sources = (line: PrLine) => [...new Set(line.shortages.map((s) => s.source_id))];
 
 function LinesTable({ pr }: { pr: Requisition }) {

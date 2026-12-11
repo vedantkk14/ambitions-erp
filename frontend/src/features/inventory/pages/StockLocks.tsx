@@ -10,7 +10,7 @@ import { useSearchParams } from "../../procurement/hooks/use-route";
 import { formatMoney } from "../../procurement/lib/format";
 import { locksApi, type LockRow } from "../api/locks";
 import { locksKey, useLockSummary } from "../hooks";
-import { exactTime, formatStockQty } from "../components";
+import { exactTime, formatStockQty, mrHref } from "../components";
 import { relativeTime } from "../lib/inventory";
 import { ReleaseDialog } from "./ReleaseDialog";
 import { t } from "../i18n";
@@ -22,7 +22,7 @@ const isOpen = (l: LockRow) => l.status === "Active" || l.status === "Partially 
 const Status = ({ lock }: { lock: LockRow }) => (
   <span className="inline-flex flex-wrap gap-1.5"><StatusChip status={lock.status} tone={TONE[lock.status]} />{lock.orphan && <StatusChip status="orphan" tone="danger" label={t("lock.orphan")} />}</span>
 );
-const MrLink = ({ lock }: { lock: LockRow }) => <a className="order-link" href={`#inventory/material-requests?mr=${lock.mrId}`}>{lock.mrNumber}</a>;
+const MrLink = ({ lock }: { lock: LockRow }) => <a className="order-link" href={mrHref(lock.mrId)}>{lock.mrNumber}</a>;
 
 export function StockLocks() {
   const { can } = useMe();

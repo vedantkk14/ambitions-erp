@@ -27,7 +27,6 @@ export const navigationGroups: NavigationGroup[] = [
     { label: "Inventory Overview", path: "inventory/overview", icon: Boxes },
     { label: "Stock Ledger", path: "inventory/ledger", icon: History },
     { label: "Stock Locks", path: "inventory/locks", icon: Lock },
-    { label: "Material Requests (temp)", path: "inventory/material-requests", icon: ListChecks },
     { label: "Import Inventory", path: "inventory/import", icon: Upload },
   ] }] },
   { label: "Production", icon: Factory, sections: [

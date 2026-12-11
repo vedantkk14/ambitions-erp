@@ -26,14 +26,7 @@ const en = {
   "inv.sheet.reorder": "Reorder level", "inv.sheet.card": "Stock card", "inv.sheet.openLedger": "Open in Stock Ledger", "inv.sheet.importUpdate": "Import update",
   "inv.sheet.tabStock": "Stock", "inv.sheet.tabLocks": "Reservations",
   /* material requests */
-  "mr.standIn": "Temporary page. It stands in for Production’s Material Request page so stock locking can be tried.",
-  "mr.showAll": "Show all requests", "mr.empty": "No material requests", "mr.requiredBy": "Required by",
-  "mr.check": "Check & lock stock", "mr.noPermission": "You don’t have permission to lock stock.",
-  "mr.previewTitle": "Stock check · {number}", "mr.previewBody": "Nothing is locked until you confirm.",
-  "mr.required": "Required", "mr.willLock": "Will lock", "mr.short": "Shortage", "mr.late": "Will be late",
-  "mr.confirm": "Confirm", "mr.nothing": "Nothing to do",
-  "mr.locked": "Locked {qty}", "mr.issued": "Issued {qty}", "mr.shortage": "Shortage {qty}",
-  "mr.cancel": "Cancel request", "mr.cancelTitle": "Cancel {number}?", "mr.cancelBody": "Its locks are released and open shortages cancelled.",
+  "mr.requiredBy": "Required by",
   /* locks */
   "lock.title": "Stock locks", "lock.number": "Lock no.", "lock.qty": "Locked qty", "lock.issued": "Issued", "lock.released": "Released", "lock.remaining": "Remaining",
   "lock.request": "Request", "lock.age": "Age", "lock.created": "Created", "lock.orphan": "Orphan", "lock.search": "Search lock, SKU, request, batch…",

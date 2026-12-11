@@ -14,7 +14,7 @@ import { usePrMutation } from "../../procurement/pages/requisitions/shared";
 import { t as tp } from "../../procurement/pages/requisitions/i18n";
 import { procurementPath } from "../../procurement/routes";
 import { useShortages } from "../hooks";
-import { formatStockQty } from "../components";
+import { formatStockQty, mrHref } from "../components";
 import { t } from "../i18n";
 import "../inventory.css";
 
@@ -86,7 +86,7 @@ export function PendingPurchase() {
                       <span className="flex items-center gap-2">
                         {canCreate && <input type="checkbox" className="proc-check" aria-label={t("short.select", { name: l.mrNumber })} disabled={l.status !== "Pending purchase"}
                           checked={selected.includes(l.id)} onChange={(e) => toggle([l.id], e.target.checked)} />}
-                        <span><a className="order-link" href={`#inventory/material-requests?mr=${l.mrId}`}>{l.mrNumber}</a><span className="block text-[11px] text-muted-foreground">{l.source.type} {l.source.ref} · {t("mr.requiredBy")} {formatDate(l.requiredBy)} · {l.priority}</span></span>
+                        <span><a className="order-link" href={mrHref(l.mrId)}>{l.mrNumber}</a><span className="block text-[11px] text-muted-foreground">{l.source.type} {l.source.ref} · {t("mr.requiredBy")} {formatDate(l.requiredBy)} · {l.priority}</span></span>
                       </span>
                       <span className="flex items-center gap-3">
                         {l.prNumber && <a className="order-link" href={`#${procurementPath("requisitions", l.prNumber)}`}>{l.prNumber}</a>}

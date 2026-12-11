@@ -5,7 +5,6 @@ import { LeaveGuardDialog } from "../procurement/components/Dialogs";
 import { installLinkGuard, useHashRoute } from "../procurement/hooks/use-route";
 import { InventoryOverview } from "./pages/InventoryOverview";
 import { StockLocks } from "./pages/StockLocks";
-import { MaterialRequestsStandIn } from "./pages/MaterialRequestsStandIn";
 import { StockLedger } from "./pages/StockLedger";
 import { ImportInventory } from "./pages/import/ImportInventory";
 import { t } from "./i18n";
@@ -20,7 +19,7 @@ export function InventoryRouter() {
   return (
     <>
       <DevRoleSwitcher />
-      {slug === "overview" ? <InventoryOverview /> : slug === "ledger" ? <StockLedger /> : slug === "locks" ? <StockLocks /> : slug === "material-requests" ? <MaterialRequestsStandIn /> : slug === "import" ? <ImportInventory /> : <PlaceholderPage title={t("inv.notFound")} />}
+      {slug === "overview" ? <InventoryOverview /> : slug === "ledger" ? <StockLedger /> : slug === "locks" ? <StockLocks /> : slug === "import" ? <ImportInventory /> : <PlaceholderPage title={t("inv.notFound")} />}
       <LeaveGuardDialog />
     </>
   );

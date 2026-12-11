@@ -30,8 +30,7 @@
 .inv-dates { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .inv-dates label { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: hsl(var(--muted-foreground)); }
 
-/* Material requests, shortages and lock actions */
-.inv-mr { display: flex; flex-direction: column; gap: 8px; }
+/* Shortages and lock actions */
 .inv-short { border-block-start: 1px solid hsl(var(--border)); padding-inline: 20px; }
 .inv-short summary { display: flex; align-items: center; gap: 12px; min-height: 56px; padding-block: 10px; cursor: pointer; list-style: none; }
 .inv-short summary::-webkit-details-marker { display: none; }

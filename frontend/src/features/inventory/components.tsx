@@ -33,13 +33,20 @@ export function Qty({ qty, item, className }: { qty: number; item: Pick<ItemMast
 
 export const movementLabel = (type: MovementType) => t(`inv.mv.${type}`);
 
+/** A reservation/requisition's MR ref is either a real production MaterialRequest id (numeric)
+ * or one of inventory's own temp/demo MR numbers (e.g. "TEMP-MR-1002"); link to whichever it is. */
+export const mrHref = (ref: string) =>
+  /^\d+$/.test(ref)
+    ? `#production/material-requests/${ref}`
+    : `#inventory/material-requests?mr=${encodeURIComponent(ref)}`;
+
 export function SignedQty({ qty, uom }: { qty: number; uom: string }) {
   return <span className={cn("tabular-nums whitespace-nowrap font-medium", qty > 0 ? "text-positive" : "text-[#b4441f]")}>{qty > 0 ? "+" : "−"}{formatStockQty(Math.abs(qty), uom)}</span>;
 }
 
 /** Only imports have a page to link to so far. */
 export function SourceDocLink({ doc }: { doc: SourceDoc }) {
-  if (doc.type === "MR") return <a className="order-link" href="#inventory/material-requests">{doc.id}</a>;
+  if (doc.type === "MR") return <a className="order-link" href={mrHref(doc.id)}>{doc.id}</a>;
   return doc.type === "IMPORT"
     ? <a className="order-link" href={`#inventory/overview?import=${doc.id}`}>{t("inv.doc.import")} {doc.id}</a>
     : <span>{doc.id}</span>;
